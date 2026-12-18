@@ -9,30 +9,25 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 ## Features
 
 #### Bessere Darstellung
-- Größere Schrift, angenehme Zeilenbreite, Satznummern
-- Dunkler und heller Modus
-- Normen einzeln anziegen oder alle Normen der nächsthöheren Gliederungsebene untereinander (z. B. Untertitel, Titel, Abschnitt)
-- Inhaltsverzeichnis in der Seitenleiste
+- Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus, Einzelnorm- und Abschnittsanzeige, usw. 
 
 #### Bessere Funktionalität
-- **Verweise sind verlinkt.** Verweise auf Paragraphen sind nun verlinkt.
+- **Verlinkte §§.** Verweise auf Paragraphen sind nun verlinkt.
 - **Vorschau.** Beim Hovern mit der Maus über einen Verweis erscheint eine absatzgenaue Vorschau der Norm, auf die verwiesen wird.
 - **Interne Verweise.** Beim Hovern über Verweise innerhalb einer Norm wird die entsprechende Stelle / werden die entsprechenden Stellen farbig hervorgehoben.
-- **(optional) Verlinkte Legaldefinitionen.** In den Einstellungen können verlinkte Legaldefinitionen an-/ausgeschaltet werden. Standard: Aus
 - **Gesamtausgabe.** Das Buch-Symbol neben dem Inhaltsverzeichnis öffnet das ganze Gesetz auf einer Seite, direkt an der Stelle der aktuellen Norm; „Zur Einzelansicht“ führt zurück
+- **(optional) Verlinkte Legaldefinitionen.** In den Einstellungen können verlinkte Legaldefinitionen an-/ausgeschaltet werden. Standard: Aus
+- **(optional) Punktgenaue Normzitate.** Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz-, Satz- oder Listennummer die genaue Fundstelle, z. B. `§ 356 Abs. 5 Nr. 2 lit. b BGB`. Kopiert man anschließend den Link aus der Adresszeile und ruft ihn später wieder auf, wird die ausgewählte Stelle für einen kurzen Moment farblich hervorgehoben, um das Auffinden zu erleichtern.  
 
 #### Parallelansicht
-- Zwei Gesetze können nebeneinander geöffnet werden.
-- ⌥-Klick (Mac) bzw. Alt-Klick (Windows) auf einen Verweis öffnet ihn direkt daneben.
+- Zwei Gesetze können nebeneinander geöffnet werden
+- Manuell (über die Linkvorschau) oder per Hotkey (⌥-Klick (Mac) bzw. Alt-Klick (Windows)) möglich
 
 #### Suchfunktion
 - **Suche nach einzelnen Normen.** z. B. `823 bgb`, `253 zpo`, `20 gg`. Innerhalb desselben Gesetzes genügt die Zahl (zB genügt im BGB die Eingabe von `823` um sofort zu § 823 BGB zu springen).
 - **Suche nach ganzen Gesetzen.** Kürzel oder Name genügt, z. B. `bgb`, `ProdHaftG` oder `produkthaft` springt sofort zu § 1 des Gesetzes.
 - **Volltextsuche.** Suche nach ganzen Wörtern oder Teilen von Wörtern ist möglich. 
 - **Wortlautgenaue Suche.** Mittels Anführungszeichen (`"dauerhaften Datenträger"`) können Satzteile wortlautgenau gesucht werden. Mit Kürzel am Ende kann die Suche auch in einem anderen Gesetz als dem gerade geöffneten durchgeführt werden, bspw. führt zeigt eine Suche nach `nacherfüllung bgb` nur Fundstellen aus dem BGB an, in denen das Wort „Nacherfüllung“ vorkommt.
-
-#### (optional) Punktgenaue Normzitate
-Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz-, Satz- oder Listennummer die genaue Fundstelle, z. B. `§ 356 Abs. 5 Nr. 2 lit. b BGB`. Kopiert man anschließend den Link aus der Adresszeile und ruft ihn später wieder auf, wird die ausgewählte Stelle für einen kurzen Moment farblich hervorgehoben, um das Auffinden zu erleichtern. 
 
 #### Tastenkürzel
 | Taste | Wirkung |
@@ -58,10 +53,8 @@ Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz
 
 **2. Bei Chrome: Nutzerskripte erlauben.** Rechtsklick auf das Tampermonkey-Symbol → „Erweiterung verwalten“ → den Schalter **„Nutzerskripts zulassen“** einschalten.
 
-**3. Skript installieren.** [Diesen Link](https://raw.githubusercontent.com/maxoh24/gesetze-im-internet-but-better/main/gesetze-im-internet-but-better.user.js) öffnen und im Fenster von Tampermonkey auf „Installieren“ klicken. Fertig! 
+**3. Skript installieren.** [Diesen Link](https://raw.githubusercontent.com/maxoh24/gesetze-im-internet-but-better/main/gesetze-im-internet-but-better.user.js) öffnen und im Fenster von Tampermonkey auf „Installieren“ klicken. Fertig! Updates kommen automatisch über Tampermonkey.
 Beim nächsten Aufruf einer Norm siehst du die neue Ansicht. Sofort testen: [§ 433 BGB](https://www.gesetze-im-internet.de/bgb/__433.html)
-
-Updates kommen automatisch über Tampermonkey.
 
 ---
 
