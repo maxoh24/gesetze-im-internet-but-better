@@ -5,28 +5,15 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 
 **Es handelt sich weiterhin um die Website gesetze-im-internet.de! Das Skript ändert nur, wie sie im Browser dargestellt wird!**
 
-
 ## Features
 
 #### Bessere Darstellung
 - Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus, Einzelnorm- und Abschnittsanzeige, usw. 
 
-  ![Abschnittsansicht: §§ 677 ff. BGB auf einer Seite](screenshots/abschnittsansicht.png)
-
 #### Bessere Funktionalität
 - **Verlinkte §§.** Verweise auf Paragraphen sind nun verlinkt.
 - **Vorschau.** Beim Hovern mit der Maus über einen Verweis erscheint eine absatzgenaue Vorschau der Norm, auf die verwiesen wird.
-
-  ![Vorschau beim Hovern über § 439 in § 437 BGB](screenshots/vorschau.png)
-
-  ![Absatzgenaue Vorschau: § 441 Abs. 3 aus § 326 BGB](screenshots/vorschau-absatzgenau.png)
-
 - **Interne Verweise.** Beim Hovern über Verweise innerhalb einer Norm wird die entsprechende Stelle / werden die entsprechenden Stellen farbig hervorgehoben.
-
-  ![Interner Verweis auf Absatz 1 Nr. 2 und 3 in § 438 BGB](screenshots/interne-verweise.png)
-
-  ![Interner Verweis auf Nummer 2 Buchstabe a und b in § 356 Abs. 5 BGB](screenshots/interne-verweise-buchstaben.png)
-
 - **Gesamtausgabe.** Das Buch-Symbol neben dem Inhaltsverzeichnis öffnet das ganze Gesetz auf einer Seite, direkt an der Stelle der aktuellen Norm; „Zur Einzelansicht“ führt zurück.
 - **(optional) Verlinkte Legaldefinitionen.** In den Einstellungen können verlinkte Legaldefinitionen an-/ausgeschaltet werden. Standard: Aus. Sehr häufige Grundbegriffe (zB Anspruch, Erbe, Abtretung) lassen sich gesondert einblenden.
 - **(optional) Punktgenaue Normzitate.** Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz-, Satz- oder Listennummer die genaue Fundstelle, zB `§ 356 Abs. 5 Nr. 2 lit. b BGB`. Kopiert man anschließend den Link aus der Adresszeile und ruft ihn später wieder auf, wird die ausgewählte Stelle für einen kurzen Moment farblich hervorgehoben, um das Auffinden zu erleichtern.  
@@ -34,10 +21,6 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 #### Parallelansicht
 - Zwei Gesetze können nebeneinander geöffnet werden
 - Manuell (über die Linkvorschau) oder per Hotkey (⌥-Klick (Mac) bzw. Alt-Klick (Windows)) möglich
-
-![Parallelansicht: § 437 BGB neben § 253 ZPO](screenshots/parallelansicht.png)
-
-![Parallelansicht im Abschnittsmodus: §§ 320 ff. und §§ 433 ff. BGB](screenshots/parallelansicht-abschnitte.png)
 
 #### Suchfunktion
 - **Suche nach einzelnen Normen.** zB `823 bgb`, `253 zpo`, `20 gg`. Innerhalb desselben Gesetzes genügt die Zahl (zB genügt im BGB die Eingabe von `823` um sofort zu § 823 BGB zu springen).
@@ -55,7 +38,6 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 
 #### Einstellungen
 Über das Zahnrad oben rechts können diverse Einstellungen vorgenommen werden. Über den Schalter **„Neue Ansicht“** kann jederzeit zwischen der originalen Darstellung von gesetze-im-internet.de und der Darstellung mittels Skript umgeschaltet werden.
-
 
 ## Installation in drei Schritten
 
@@ -87,6 +69,31 @@ Das Skript läuft vollständig in deinem Browser. Es ruft ausschließlich Seiten
 
 #### Deinstallieren
 Tampermonkey öffnen → „Übersicht“ → beim Skript auf den Papierkorb klicken. Die Seite sieht danach wieder aus wie vorher.
+
+---
+
+## Screenshots
+
+#### Abschnittsansicht
+![Abschnittsansicht: §§ 677 ff. BGB auf einer Seite](screenshots/abschnittsansicht.png)
+
+#### Vorschau
+![Vorschau beim Hovern über § 439 in § 437 BGB](screenshots/vorschau.png)
+
+#### Absatzgenaue Vorschau
+![Absatzgenaue Vorschau: § 441 Abs. 3 aus § 326 BGB](screenshots/vorschau-absatzgenau.png)
+
+#### Interne Verweise
+![Interner Verweis auf Absatz 1 Nr. 2 und 3 in § 438 BGB](screenshots/interne-verweise.png)
+
+#### Interne Verweise bis auf Buchstaben genau
+![Interner Verweis auf Nummer 2 Buchstabe a und b in § 356 Abs. 5 BGB](screenshots/interne-verweise-buchstaben.png)
+
+#### Parallelansicht
+![Parallelansicht: § 437 BGB neben § 253 ZPO](screenshots/parallelansicht.png)
+
+#### Parallelansicht mit zwei Abschnitten
+![Parallelansicht im Abschnittsmodus: §§ 320 ff. und §§ 433 ff. BGB](screenshots/parallelansicht-abschnitte.png)
 
 ---
 
