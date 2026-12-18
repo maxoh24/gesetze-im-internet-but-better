@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.0.3
+// @version      1.1.0
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -57,7 +57,7 @@
       const now = Date.now();
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
-        if (k === 'gx-laws') { localStorage.removeItem(k); continue; }
+        if (k === 'gx-laws' || k === 'gx-laws2') { localStorage.removeItem(k); continue; }
         if (/^gx-defs[12]:/.test(k)) { localStorage.removeItem(k); continue; }
         if (!/^gx-(toc|defs3):/.test(k)) continue;
         const c = JSON.parse(localStorage.getItem(k) || 'null');
@@ -104,8 +104,11 @@
     [/^Gesetz(?:es)? betreffend die Gesellschaften mit beschränkter Haftung/, 'gmbhg'],
     [/^Wohnungseigentumsgesetz/, 'woeigg'], [/^Versicherungsvertragsgesetz/, 'vvg_2008']
   ];
-  const MONTHS = /^(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b/;
-  const ABBR = new Set(['abs', 'nr', 's', 'art', 'buchst', 'bzw', 'vgl', 'z', 'b', 'i', 'v', 'm', 'u', 'ggf', 'd', 'h', 'a', 'f', 'ff', 'gem', 'hs', 'lit', 'anh', 'ziff', 'satz', 'nrn', 'abschn', 'kap', 'ca', 'etc', 'evtl', 'sog', 'inkl']);
+  const MONTHS = /^(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)/;
+  const ABBR = new Set(['abs', 'nr', 's', 'art', 'buchst', 'bzw', 'vgl', 'z', 'b', 'i', 'v', 'm', 'u', 'ggf', 'd', 'h', 'a', 'f', 'ff', 'gem', 'hs', 'lit', 'anh', 'ziff', 'satz', 'nrn', 'abschn', 'kap', 'ca', 'etc', 'evtl', 'sog', 'inkl',
+    'abl', 'bgbl', 'rgbl', 'gbl', 'co', 'bzgl', 'zzgl', 'einschl', 'ausschl', 'usw', 'bspw', 'vs', 'dr', 'prof', 'mio', 'mrd', 'tsd', 'rn', 'rdnr', 'tz', 'anm', 'aufl']);
+  // Ordnungszahl nach Artikel/Präposition: "des 65. Lebensjahres", "zum 50. Arbeitstag"
+  const ORD_BEFORE = /(?:^|\s)(?:des|dem|den|das|der|die|zum|zur|am|vom|im|beim)\s+$/i;
 
   const pathParts = location.pathname.split('/').filter(Boolean);
   const lawSlug = pathParts[pathParts.length - 2];
@@ -174,28 +177,46 @@
   let lawIdxP = null; // erst bei der ersten Anzeige laden (alle Konstanten sind dann definiert)
   const lawIndex = () => lawIdxP || (lawIdxP = loadLawIndex().then(x => { LAWIDX = x; return x; }).catch(() => null));
   async function loadLawIndex() {
-    const key = 'gx-laws2';
+    const key = 'gx-laws3';
     let list = null;
     try {
       const c = JSON.parse(localStorage.getItem(key) || 'null');
       if (c && Date.now() - c.t < 30 * 864e5) list = c.d;
     } catch (e) { /* ignorieren */ }
+    const ent = x => x.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
+    // Kern des Titels: ohne Klammerzusatz, Untertitel und Fußnotenstern
+    const coreOf = t => ent(t).replace(/\s*\*\)?\s*$/, '').split(/\s+\(|\s+-\s+/)[0].trim().slice(0, 160);
     if (!list) {
-      const r = await fetch('/gii-toc.xml');
-      if (!r.ok) throw new Error(r.status);
-      const t = await r.text();
-      const ent = x => x.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-      list = [...t.matchAll(/<title>([^<]*)<\/title>\s*<link>[^<]*?\/([^/<]+)\/xml\.zip<\/link>/g)].map(m => {
-        // Kern des Titels: ohne Klammerzusatz, Untertitel und Fußnotenstern
-        const core = ent(m[1]).replace(/\s*\*\)?\s*$/, '').split(/\s+\(|\s+-\s+/)[0].trim().slice(0, 160);
-        return [core, m[2]];
-      });
+      // Alphabetische Teillisten: amtliche Abkürzung, Titel und Adresse jedes Gesetzes
+      const pages = await Promise.all('ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789'.split('').map(c =>
+        fetch('/Teilliste_' + c + '.html').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)));
+      list = [];
+      for (const b of pages) {
+        if (!b) continue;
+        const h = new TextDecoder('iso-8859-1').decode(b);
+        for (const m of h.matchAll(/<a href="\.\/([^/"]+)\/index\.html">\s*<abbr title="([^"]*)">\s*([^<]*?)\s*<\/abbr>/g)) list.push([coreOf(m[2]), m[1], ent(m[3])]);
+      }
+      if (list.length < 3000) {
+        // Ersatz: Gesamtverzeichnis ohne Abkürzungen
+        const r = await fetch('/gii-toc.xml');
+        if (!r.ok) throw new Error(r.status);
+        const t = await r.text();
+        list = [...t.matchAll(/<title>([^<]*)<\/title>\s*<link>[^<]*?\/([^/<]+)\/xml\.zip<\/link>/g)].map(m => [coreOf(m[1]), m[2], '']);
+      }
       try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: list })); } catch (e) { /* voll */ }
     }
+    // Amtliche Abkürzungen: exakt (für Verweise im Text) und ohne Groß-/Kleinschreibung (für die Suche); mehrdeutige weglassen
+    const abbrCS = new Map(), abbrCI = new Map(), abbrOf = new Map();
+    const put = (m, k, sl) => m.set(k, m.has(k) && m.get(k) !== sl ? null : sl);
+    for (const [, sl, ab] of list) if (ab) { put(abbrCS, ab, sl); put(abbrCI, ab.toLowerCase(), sl); if (!abbrOf.has(sl)) abbrOf.set(sl, ab); }
+    // Abkürzung mit Jahreszahl ("ÄApprO 2002") auch ohne Jahr finden, sofern eindeutig
+    const short = new Map();
+    for (const [, sl, ab] of list) { const k = ab && ab.replace(/\s+\d{4}$/, '').toLowerCase(); if (k && k !== ab.toLowerCase() && !abbrCI.has(k)) put(short, k, sl); }
+    short.forEach((sl, k) => abbrCI.set(k, sl));
     const slugs = new Set(list.map(x => x[1]));
     const count = new Map();
     // Das Verzeichnis führt nur Langtitel ("Gesetz über die Beaufsichtigung von Zahlungsdiensten"); gängige Kurztitel ergänzen
-    const names = list.concat(Object.entries(KURZ));
+    const names = list.map(x => [x[0], x[1]]).concat(Object.entries(KURZ));
     names.forEach(([c, sl]) => { if (!count.has(c)) count.set(c, new Set()); count.get(c).add(sl); });
     const GENERIC = /^(?:Verordnung|Gesetz|Bekanntmachung|Anordnung|Erlass|Satzung|Vereinbarung|Abkommen|Vertrag|Richtlinie|Beschluss|Übereinkommen|Protokoll|Verwaltungsvorschrift|Allgemeine Verwaltungsvorschrift|Geschäftsordnung|Ordnung|Statut)$/i;
     const forms = new Map();
@@ -211,17 +232,15 @@
     // für die Gesetzessuche im Suchfeld: Titel je Adresse und alle Namen (Langtitel und Kurztitel)
     const titleOf = new Map(list.map(([c, sl]) => [sl, c]));
     const names2 = names.filter(([c]) => count.get(c).size === 1).map(([c, sl]) => [c.toLowerCase(), sl]);
-    return { slugs, forms, abbr: new Map(), titleOf, names: names2 };
+    return { slugs, forms, abbr: new Map(), abbrCS, abbrCI, abbrOf, titleOf, names: names2 };
   }
   // Gesetze zu einer Eingabe ohne Zahl: "bgb", "ProdHaftG", "Produkthaftungsgesetz", "Gerichtsverfassung"
   // exact = die Eingabe ist genau ein Gesetz (dann keine Volltextsuche)
   function lawMatches(q) {
     const ql = q.toLowerCase().trim();
     const out = [], seen = new Set();
-    const add = (sl, label) => { if (sl && !seen.has(sl) && (!LAWIDX || LAWIDX.slugs.has(sl) || REV[sl])) { seen.add(sl); out.push({ slug: sl, label: label || REV[sl] || '', title: LAWIDX && LAWIDX.titleOf.get(sl) || '' }); } };
-    const lk = Object.keys(LAWS).find(k => k.toLowerCase() === ql);
-    if (lk) add(LAWS[lk], lk);
-    if (!out.length && /^[a-zäöü]{2,12}$/i.test(ql)) { const a = abbrSlug(q.trim()); if (a) add(a, REV[a] || q.trim()); }
+    const add = (sl, label) => { if (sl && !seen.has(sl) && (!LAWIDX || LAWIDX.slugs.has(sl) || REV[sl])) { seen.add(sl); out.push({ slug: sl, label: label || (LAWIDX && LAWIDX.abbrOf.get(sl)) || REV[sl] || '', title: LAWIDX && LAWIDX.titleOf.get(sl) || '' }); } };
+    if (/^[\wäöüß -]{2,24}$/i.test(ql)) { const a = slugForAbbr(q.trim()); if (a) add(a, (LAWIDX && LAWIDX.abbrOf.get(a)) || REV[a] || q.trim()); }
     const exact = out.length > 0;
     if (LAWIDX && ql.length >= 4) {
       const hits = LAWIDX.names.filter(([n]) => n.includes(ql))
@@ -260,9 +279,24 @@
   }
   // Ausnahmen, bei denen Abkürzung und Adresse auseinanderfallen
   const ABBR_X = { BauGB: 'bbaug', UStG: 'ustg_1980', KStG: 'kstg_1977', BeurkG: 'beurkg', GewStG: 'gewstg', BRAO: 'brao', BNotO: 'bnoto', PartGG: 'partgg', UrhG: 'urhg', MarkenG: 'markeng', PatG: 'patg', AsylG: 'asylvfg_1992', AufenthG: 'aufenthg_2004', IRG: 'irg', BKAG: 'bkag_2018', BPolG: 'bgsg', VersAusglG: 'versausglg', BEEG: 'beeg', TzBfG: 'tzbfg', EntgFG: 'entgfg', BUrlG: 'burlg', MuSchG: 'muschg_2018', ArbZG: 'arbzg', KWG: 'kredwg', KrWG: 'krwg', NachwG: 'nachwg', ErbbauRG: 'erbbauv', WoFlV: 'woflv', BetrKV: 'betrkv', HeizkostenV: 'heizkostenv' };
+  // Gesetz zu einem eingetippten Kürzel, ohne Groß-/Kleinschreibung: "kwg", "BGB", "sgb_5"
+  function slugForAbbr(w) {
+    const wl = w.toLowerCase();
+    const lk = Object.keys(LAWS).find(k => k.toLowerCase() === wl);
+    if (lk) return LAWS[lk];
+    const xk = Object.keys(ABBR_X).find(k => k.toLowerCase() === wl);
+    if (xk) return ABBR_X[xk];
+    if (LAWIDX) {
+      const a = LAWIDX.abbrCI.get(wl) || LAWIDX.abbrCI.get(wl.replace(/_/g, ' '));
+      if (a) return a;
+      if (LAWIDX.slugs.has(wl)) return wl;
+    }
+    return abbrSlug(w);
+  }
   function abbrSlug(w) {
     if (ABBR_X[w]) return ABBR_X[w];
     if (!LAWIDX) return null;
+    if (LAWIDX.abbrCS.get(w)) return LAWIDX.abbrCS.get(w);
     if (LAWIDX.abbr.has(w)) return LAWIDX.abbr.get(w);
     const b = w.toLowerCase().replace(/[äöüß]/g, '_');
     let best = LAWIDX.slugs.has(b) ? b : null;
@@ -606,6 +640,7 @@
       const bare = w.replace(/^[(„"]/, '').toLowerCase();
       const nextWord = (text.slice(m.index + m[0].length).match(/^\S+/) || [''])[0];
       if (/^\d+$/.test(bare) && MONTHS.test(nextWord)) continue; // 25. Mai, 1. Januar
+      if (/^\d{1,3}$/.test(bare) && ORD_BEFORE.test(before.slice(0, before.length - w.length))) continue;
       if (/^[a-zäöü]$/.test(bare)) continue;      // z. B., i. V. m.
       if (ABBR.has(bare)) continue;
       out.push(text.slice(begin, m.index + 1));
@@ -707,8 +742,8 @@
     const terms = [];
     q.replace(/"([^"]+)"|(\S+)/g, (m, a, b) => { const t = (a || b).toLowerCase().trim(); if (t.length >= 2) terms.push(t); return m; });
     let slug = defSlug;
-    const lk = terms.length > 1 && Object.keys(LAWS).find(k => k.toLowerCase() === terms[terms.length - 1]);
-    if (lk) { slug = LAWS[lk]; terms.pop(); }
+    const ls = terms.length > 1 && slugForAbbr(terms[terms.length - 1]);
+    if (ls && (!LAWIDX || LAWIDX.slugs.has(ls) || REV[ls])) { slug = ls; terms.pop(); }
     return { terms, slug };
   }
   async function searchLaw(slug, terms) {
@@ -1151,18 +1186,19 @@
   function jumpUrl(q, defSlug) {
     q = q.trim().replace(/§/g, ' ').replace(/\s+/g, ' ').trim();
     if (!q) return null;
-    let num = null, law = null;
-    const parts = q.split(' ');
-    for (const p of parts) {
+    const lawOf = t => { t = t.replace(/^(sgb)\s+([ivx]+)$/i, (m, x, r) => x + ' ' + romNum(r.toUpperCase())); return slugForAbbr(t) || null; };
+    // ganzes Gesetz ("sgb 5", "kwg")
+    const whole = lawOf(q);
+    if (whole && (!LAWIDX || LAWIDX.slugs.has(whole))) return '/' + whole + '/index.html';
+    let num = null;
+    const rest = [];
+    for (const p of q.split(' ')) {
       if (/^(art\.?|artikel)$/i.test(p)) continue;
       if (/^\d+[a-z]?$/i.test(p) && !num) num = p.toLowerCase();
-      else if (!law) law = p;
+      else rest.push(p);
     }
     let slug = defSlug;
-    if (law) {
-      const key = Object.keys(LAWS).find(k => k.toLowerCase() === law.toLowerCase());
-      slug = key ? LAWS[key] : law.toLowerCase();
-    }
+    if (rest.length) slug = lawOf(rest.join(' ')) || rest[0].toLowerCase();
     return num ? normUrl(slug, num) : '/' + slug + '/index.html';
   }
 
@@ -1639,6 +1675,27 @@
       hl.forEach(x => x.classList.remove('gx-hl'));
       hl = [];
     });
+    // Klick: zur gemeinten Stelle springen; dort bleibt ein Knopf, der zum Verweis zurückführt
+    const flash = els => { els.forEach(x => { x.classList.remove('gx-flash'); void x.offsetWidth; x.classList.add('gx-flash'); }); setTimeout(() => els.forEach(x => x.classList.remove('gx-flash')), 1600); };
+    document.body.addEventListener('click', e => {
+      const r = e.target.closest && e.target.closest('.gx-iref');
+      if (!r) return;
+      const t = irefTargets(r);
+      const art = r.closest('.gx-art');
+      if (!t.length || !art || t.some(x => x.contains(r))) return;
+      e.preventDefault();
+      document.querySelectorAll('.gx-back').forEach(b => b.remove());
+      const first = t[0];
+      const up = r.getBoundingClientRect().top < first.getBoundingClientRect().top;
+      const back = el('button', { class: 'gx-back', type: 'button', title: 'Zurück zum Verweis', 'aria-label': 'Zurück zum Verweis', text: up ? '↑' : '↓', onclick: ev => {
+        ev.stopPropagation(); back.remove();
+        r.scrollIntoView({ block: 'center', behavior: 'smooth' }); flash([r]);
+      } });
+      back.style.top = (first.getBoundingClientRect().top - art.getBoundingClientRect().top) + 'px';
+      art.append(back);
+      first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      flash(t);
+    });
 
     // Vorschau bei Hover
     document.body.addEventListener('mouseover', e => {
@@ -1896,7 +1953,8 @@ a.gx-g:hover{text-decoration:underline}
 .gx-gone{padding-bottom:4px}.gx-gone .gx-nh{margin-bottom:8px;color:var(--faint)}
 .gx-abs{margin:0;text-align:left;text-wrap:pretty}
 .gx-tn{font-size:11px;color:var(--faint)}
-.gx-iref{text-decoration:underline dotted;text-decoration-color:var(--ul);text-underline-offset:3px;cursor:default}
+.gx-iref{text-decoration:underline dotted;text-decoration-color:var(--ul);text-underline-offset:3px;cursor:pointer}
+.gx-art{position:relative}.gx-back{position:absolute;left:-44px;width:30px;height:30px;border-radius:50%;border:1px solid var(--fieldline);background:var(--page);color:var(--link);font:600 15px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px var(--shadow);padding:0}.gx-back:hover{background:var(--hl)}
 .gx-iref,.gx-def{text-decoration-thickness:1.5px!important}
 .gx-iref:hover{text-decoration-style:solid}
 .gx-cite .gx-art .gx-s,.gx-cite .gx-art .gx-num,.gx-cite .gx-complex dt{cursor:copy}
