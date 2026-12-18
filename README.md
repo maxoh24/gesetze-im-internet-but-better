@@ -1,7 +1,7 @@
 # Gesetze im Internet (but better)
 von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 
-[gesetze-im-internet.de](https://www.gesetze-im-internet.de), wie ich es immer haben wollte. Die Website behält all ihre Vorzüge (insb. Werbefreiheit und praktisch keine Ladezeiten) und wird um zahlreiche praktische Funktionen erweitert, bspw.: Nachtmodus, Anzeige mehrer Normen / Gesetze gleichzeitig, verlinkte Normverweise und Legaldefinitionen inkl. Vorschau, Suchfunktion usw.
+[gesetze-im-internet.de](https://www.gesetze-im-internet.de), wie ich es immer haben wollte. Die Website behält all ihre Vorzüge (insb. Werbefreiheit und praktisch keine Ladezeiten) und wird um zahlreiche praktische Funktionen erweitert, bspw.: Nachtmodus, Anzeige mehrerer Normen / Gesetze gleichzeitig, verlinkte Normverweise und Legaldefinitionen inkl. Vorschau, Suchfunktion usw.
 
 **Es handelt sich weiterhin um die Website gesetze-im-internet.de! Das Skript ändert nur, wie sie im Browser dargestellt wird!**
 
@@ -11,23 +11,39 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 #### Bessere Darstellung
 - Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus, Einzelnorm- und Abschnittsanzeige, usw. 
 
+  ![Abschnittsansicht: §§ 677 ff. BGB auf einer Seite](screenshots/abschnittsansicht.png)
+
 #### Bessere Funktionalität
 - **Verlinkte §§.** Verweise auf Paragraphen sind nun verlinkt.
 - **Vorschau.** Beim Hovern mit der Maus über einen Verweis erscheint eine absatzgenaue Vorschau der Norm, auf die verwiesen wird.
+
+  ![Vorschau beim Hovern über § 439 in § 437 BGB](screenshots/vorschau.png)
+
+  ![Absatzgenaue Vorschau: § 441 Abs. 3 aus § 326 BGB](screenshots/vorschau-absatzgenau.png)
+
 - **Interne Verweise.** Beim Hovern über Verweise innerhalb einer Norm wird die entsprechende Stelle / werden die entsprechenden Stellen farbig hervorgehoben.
-- **Gesamtausgabe.** Das Buch-Symbol neben dem Inhaltsverzeichnis öffnet das ganze Gesetz auf einer Seite, direkt an der Stelle der aktuellen Norm; „Zur Einzelansicht“ führt zurück
-- **(optional) Verlinkte Legaldefinitionen.** In den Einstellungen können verlinkte Legaldefinitionen an-/ausgeschaltet werden. Standard: Aus
-- **(optional) Punktgenaue Normzitate.** Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz-, Satz- oder Listennummer die genaue Fundstelle, z. B. `§ 356 Abs. 5 Nr. 2 lit. b BGB`. Kopiert man anschließend den Link aus der Adresszeile und ruft ihn später wieder auf, wird die ausgewählte Stelle für einen kurzen Moment farblich hervorgehoben, um das Auffinden zu erleichtern.  
+
+  ![Interner Verweis auf Absatz 1 Nr. 2 und 3 in § 438 BGB](screenshots/interne-verweise.png)
+
+  ![Interner Verweis auf Nummer 2 Buchstabe a und b in § 356 Abs. 5 BGB](screenshots/interne-verweise-buchstaben.png)
+
+- **Gesamtausgabe.** Das Buch-Symbol neben dem Inhaltsverzeichnis öffnet das ganze Gesetz auf einer Seite, direkt an der Stelle der aktuellen Norm; „Zur Einzelansicht“ führt zurück.
+- **(optional) Verlinkte Legaldefinitionen.** In den Einstellungen können verlinkte Legaldefinitionen an-/ausgeschaltet werden. Standard: Aus. Sehr häufige Grundbegriffe (zB Anspruch, Erbe, Abtretung) lassen sich gesondert einblenden.
+- **(optional) Punktgenaue Normzitate.** Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz-, Satz- oder Listennummer die genaue Fundstelle, zB `§ 356 Abs. 5 Nr. 2 lit. b BGB`. Kopiert man anschließend den Link aus der Adresszeile und ruft ihn später wieder auf, wird die ausgewählte Stelle für einen kurzen Moment farblich hervorgehoben, um das Auffinden zu erleichtern.  
 
 #### Parallelansicht
 - Zwei Gesetze können nebeneinander geöffnet werden
 - Manuell (über die Linkvorschau) oder per Hotkey (⌥-Klick (Mac) bzw. Alt-Klick (Windows)) möglich
 
+![Parallelansicht: § 437 BGB neben § 253 ZPO](screenshots/parallelansicht.png)
+
+![Parallelansicht im Abschnittsmodus: §§ 320 ff. und §§ 433 ff. BGB](screenshots/parallelansicht-abschnitte.png)
+
 #### Suchfunktion
-- **Suche nach einzelnen Normen.** z. B. `823 bgb`, `253 zpo`, `20 gg`. Innerhalb desselben Gesetzes genügt die Zahl (zB genügt im BGB die Eingabe von `823` um sofort zu § 823 BGB zu springen).
-- **Suche nach ganzen Gesetzen.** Kürzel oder Name genügt, z. B. `bgb`, `ProdHaftG` oder `produkthaft` springt sofort zu § 1 des Gesetzes.
-- **Volltextsuche.** Suche nach ganzen Wörtern oder Teilen von Wörtern ist möglich. 
-- **Wortlautgenaue Suche.** Mittels Anführungszeichen (`"dauerhaften Datenträger"`) können Satzteile wortlautgenau gesucht werden. Mit Kürzel am Ende kann die Suche auch in einem anderen Gesetz als dem gerade geöffneten durchgeführt werden, bspw. führt zeigt eine Suche nach `nacherfüllung bgb` nur Fundstellen aus dem BGB an, in denen das Wort „Nacherfüllung“ vorkommt.
+- **Suche nach einzelnen Normen.** zB `823 bgb`, `253 zpo`, `20 gg`. Innerhalb desselben Gesetzes genügt die Zahl (zB genügt im BGB die Eingabe von `823` um sofort zu § 823 BGB zu springen).
+- **Suche nach ganzen Gesetzen.** Kürzel oder Name genügt, zB `bgb`, `ProdHaftG` oder `produkthaft`.
+- **Volltextsuche.** Suche nach ganzen Wörtern oder Teilen von Wörtern ist möglich. Mit Kürzel am Ende kann die Suche auch in einem anderen Gesetz als dem gerade geöffneten durchgeführt werden, bspw. zeigt eine Suche nach `nacherfüllung bgb` nur Fundstellen aus dem BGB an, in denen das Wort „Nacherfüllung“ vorkommt.
+- **Wortlautgenaue Suche.** Mittels Anführungszeichen (`"dauerhaften Datenträger"`) können Satzteile wortlautgenau gesucht werden.
 
 #### Tastenkürzel
 | Taste | Wirkung |
@@ -43,6 +59,8 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 
 ## Installation in drei Schritten
 
+Getestet mit Chrome und Tampermonkey.
+
 **1. Tampermonkey installieren.** Das ist eine Erweiterung, die Skripte auf Webseiten ausführen kann.
 
 | Browser | Erweiterung |
@@ -54,6 +72,7 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 **2. Bei Chrome: Nutzerskripte erlauben.** Rechtsklick auf das Tampermonkey-Symbol → „Erweiterung verwalten“ → den Schalter **„Nutzerskripts zulassen“** einschalten.
 
 **3. Skript installieren.** [Diesen Link](https://raw.githubusercontent.com/maxoh24/gesetze-im-internet-but-better/main/gesetze-im-internet-but-better.user.js) öffnen und im Fenster von Tampermonkey auf „Installieren“ klicken. Fertig! Updates kommen automatisch über Tampermonkey.
+
 Beim nächsten Aufruf einer Norm siehst du die neue Ansicht. Sofort testen: [§ 433 BGB](https://www.gesetze-im-internet.de/bgb/__433.html)
 
 ---

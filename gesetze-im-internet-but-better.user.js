@@ -819,6 +819,7 @@
   // Quelle: Gesamtausgabe des Gesetzes (einmal laden, Ergebnis 7 Tage merken). Grundbegriffe = in mehr als 60 Normen verwendet.
   const DEF_LC_OK = { unverzüglich: ['unverzüglich', 'unverzügliche', 'unverzüglichen', 'unverzüglicher', 'unverzügliches'], 'kennen musste': ['kennen musste', 'kennen muss', 'kennen müssen', 'kennen mussten'] };
   const DEF_NEVER_BASIC = new Set(['unverzüglich']);
+  const DEF_FORCE_BASIC = new Set(['Abtretung']); // bekannt genug, auch wenn seltener als 60 Normen
   const DEF_BASIC_MIN = 60;
   // Klammerausdrücke, die keine (sinnvoll markierbaren) Definitionen sind
   const DEF_X = {
@@ -994,7 +995,7 @@
   function defMatcher(defs, withBasic) {
     const map = new Map();
     for (const d of defs) {
-      if (!withBasic && d.n > DEF_BASIC_MIN && !DEF_NEVER_BASIC.has(d.term)) continue;
+      if (!withBasic && ((d.n > DEF_BASIC_MIN && !DEF_NEVER_BASIC.has(d.term)) || DEF_FORCE_BASIC.has(d.term))) continue;
       for (const f of termForms(d.term)) if (!map.has(f)) map.set(f, d);
     }
     if (!map.size) return null;
@@ -1004,7 +1005,7 @@
 
   // Erstes Vorkommen je Absatz markieren; in der definierenden Norm selbst nicht
   async function markDefs(root, slug, abbr) {
-    if (store('gx-defs') === '0') return;
+    if (store('gx-defs') !== '1') return; // standardmäßig aus
     const defs = await loadDefs(slug);
     if (!defs || !defs.length || !root.isConnected) return;
     const basic = store('gx-defs-basic') === '1';
@@ -1590,8 +1591,8 @@
       i.addEventListener('change', () => { store(key, i.checked ? '1' : '0'); syncOpts(); rerender(); });
       return el('label', { class: 'gx-opt' + (dep ? ' gx-opt-sub' : '') }, i, el('span', { text: label }));
     };
-    const oDefs = optItem('Legaldefinitionen markieren', 'gx-defs', store('gx-defs') !== '0');
-    const oBasic = optItem('Auch Grundbegriffe (z. B. Anspruch, Erbe)', 'gx-defs-basic', store('gx-defs-basic') === '1', true);
+    const oDefs = optItem('Legaldefinitionen markieren', 'gx-defs', store('gx-defs') === '1');
+    const oBasic = optItem('Auch Grundbegriffe (z. B. Anspruch, Erbe, Abtretung)', 'gx-defs-basic', store('gx-defs-basic') === '1', true);
     const syncOpts = () => { const on = oDefs.querySelector('input').checked; oBasic.querySelector('input').disabled = !on; oBasic.classList.toggle('gx-dis', !on); };
     syncOpts();
     const oCite = el('label', { class: 'gx-opt' }, (() => {
