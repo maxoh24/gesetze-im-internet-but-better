@@ -18,6 +18,27 @@
 (function () {
   'use strict';
 
+  // Gesamtausgabe (alle Normen auf einer Seite): nur ein Knopf zurück in die Einzelansicht
+  if (/\/[^/]+\/BJNR[^/]*\.html$/i.test(location.pathname)) {
+    const add = () => {
+      const b = document.createElement('a');
+      b.href = '#';
+      b.textContent = 'Zur Einzelansicht';
+      b.title = 'Die Norm oben im Fenster in der Ansicht von „Gesetze im Internet (but better)“ öffnen';
+      b.style.cssText = 'position:fixed;right:16px;top:10px;z-index:99;background:#1f3a68;color:#fff;padding:10px 16px;border-radius:8px;font:600 14px/1 -apple-system,"Segoe UI",sans-serif;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+      b.addEventListener('click', e => {
+        e.preventDefault();
+        // erste Norm, die oben im Fenster noch zu sehen ist
+        let file = null;
+        for (const { n, file: f } of gaNorms(document)) { file = f; if (n.getBoundingClientRect().bottom > 80) break; }
+        location.href = file || 'index.html';
+      });
+      document.body.append(b);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+    return;
+  }
+
   // Nur Einzelnormen umbauen (__326.html, art_1.html usw.)
   if (!/\/[^/]+\/(?:__|art_)[^/]+\.html$/i.test(location.pathname)) return;
 
@@ -37,7 +58,8 @@
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
         if (k === 'gx-laws') { localStorage.removeItem(k); continue; }
-        if (!/^gx-(toc|defs1):/.test(k)) continue;
+        if (/^gx-defs[12]:/.test(k)) { localStorage.removeItem(k); continue; }
+        if (!/^gx-(toc|defs3):/.test(k)) continue;
         const c = JSON.parse(localStorage.getItem(k) || 'null');
         if (!c || now - c.t > 7 * 864e5) localStorage.removeItem(k);
       }
@@ -60,7 +82,7 @@
   const LAWS = {
     BGB: 'bgb', EGBGB: 'bgbeg', ZPO: 'zpo', StGB: 'stgb', StPO: 'stpo', GVG: 'gvg', HGB: 'hgb',
     GG: 'gg', VwGO: 'vwgo', VwVfG: 'vwvfg', InsO: 'inso', FamFG: 'famfg', GmbHG: 'gmbhg',
-    AktG: 'aktg', StVG: 'stvg', StVO: 'stvo_2013', ZVG: 'zvg', WEG: 'woeigg', UWG: 'uwg_2004',
+    AktG: 'aktg', ProdHaftG: 'prodhaftg_2026', StVG: 'stvg', StVO: 'stvo_2013', ZVG: 'zvg', WEG: 'woeigg', UWG: 'uwg_2004',
     RVG: 'rvg', GKG: 'gkg_2004', ArbGG: 'arbgg', KSchG: 'kschg', AGG: 'agg', JGG: 'jgg',
     BtMG: 'btmg_1981', OWiG: 'owig_1968', VVG: 'vvg_2008', BetrVG: 'betrvg', GBO: 'gbo'
   };
@@ -186,7 +208,27 @@
       }
     }
     forms.forEach(a => a.sort((x, y) => y[0].length - x[0].length));
-    return { slugs, forms, abbr: new Map() };
+    // für die Gesetzessuche im Suchfeld: Titel je Adresse und alle Namen (Langtitel und Kurztitel)
+    const titleOf = new Map(list.map(([c, sl]) => [sl, c]));
+    const names2 = names.filter(([c]) => count.get(c).size === 1).map(([c, sl]) => [c.toLowerCase(), sl]);
+    return { slugs, forms, abbr: new Map(), titleOf, names: names2 };
+  }
+  // Gesetze zu einer Eingabe ohne Zahl: "bgb", "ProdHaftG", "Produkthaftungsgesetz", "Gerichtsverfassung"
+  // exact = die Eingabe ist genau ein Gesetz (dann keine Volltextsuche)
+  function lawMatches(q) {
+    const ql = q.toLowerCase().trim();
+    const out = [], seen = new Set();
+    const add = (sl, label) => { if (sl && !seen.has(sl) && (!LAWIDX || LAWIDX.slugs.has(sl) || REV[sl])) { seen.add(sl); out.push({ slug: sl, label: label || REV[sl] || '', title: LAWIDX && LAWIDX.titleOf.get(sl) || '' }); } };
+    const lk = Object.keys(LAWS).find(k => k.toLowerCase() === ql);
+    if (lk) add(LAWS[lk], lk);
+    if (!out.length && /^[a-zäöü]{2,12}$/i.test(ql)) { const a = abbrSlug(q.trim()); if (a) add(a, REV[a] || q.trim()); }
+    const exact = out.length > 0;
+    if (LAWIDX && ql.length >= 4) {
+      const hits = LAWIDX.names.filter(([n]) => n.includes(ql))
+        .sort((a, b) => (b[0].startsWith(ql) - a[0].startsWith(ql)) || a[0].length - b[0].length);
+      for (const [, sl] of hits) { if (out.length >= 5) break; add(sl); }
+    }
+    return { laws: out, exact };
   }
   const KURZ = {
     Zahlungsdiensteaufsichtsgesetz: 'zag_2018', 'Bundes-Immissionsschutzgesetz': 'bimschg', Kreditwesengesetz: 'kredwg',
@@ -537,7 +579,13 @@
       if (host) return lits([host], ref.dataset.ilit);
       return absEls.flatMap(e => pick([...e.querySelectorAll('dd[data-nr]')].filter(isLit), 'nr', ref.dataset.ilit));
     }
-    if (ref.dataset.isatz) return absEls.flatMap(e => pick([...e.querySelectorAll('.gx-sen')], 'satz', ref.dataset.isatz));
+    if (ref.dataset.isatz) return absEls.flatMap(e => pick([...e.querySelectorAll('.gx-sen')], 'satz', ref.dataset.isatz)).flatMap(sen => {
+      // Satz, der in eine Aufzählung mündet ("…, so ermäßigt sich 1. … 2. …"): die Aufzählung gehört dazu
+      const out = [sen];
+      if (/[.!?]\s*$/.test(sen.textContent)) return out;
+      for (let nx = sen.nextElementSibling; nx && nx.tagName === 'DL'; nx = nx.nextElementSibling) out.push(nx);
+      return out;
+    });
     return absEls;
   }
 
@@ -646,10 +694,7 @@
   // Alle Wörter müssen in der Norm vorkommen (Wortteile genügen: "nacherfüll"); "…" sucht eine Wortgruppe. Treffer im Normtitel zuerst, dann Gesetzesreihenfolge.
   const ftMem = new Map();
   function loadFullText(slug) {
-    if (!ftMem.has(slug)) ftMem.set(slug, loadGA(slug).then(doc => !doc ? [] : [...doc.querySelectorAll('.jnnorm')].map(n => {
-      const bez = ((n.querySelector('.jnenbez') || {}).textContent || '').replace(/\s+/g, ' ').trim();
-      const file = normFile(bez);
-      if (!file) return null;
+    if (!ftMem.has(slug)) ftMem.set(slug, loadGA(slug).then(doc => !doc ? [] : gaNorms(doc).map(({ n, bez, file }) => {
       const tit = ((n.querySelector('.jnentitel') || {}).textContent || '').replace(/\s+/g, ' ').trim();
       const text = [...n.querySelectorAll('.jurAbsatz')].map(a => a.textContent).join(' ').replace(/\s+/g, ' ').trim();
       if (!text || /^\(?(weggefallen|aufgehoben)\)?$/i.test(text)) return null;
@@ -791,10 +836,26 @@
   const defMem = new Map();
   // Gesamtausgabe eines Gesetzes (eine Seite mit allen Normen); für Definitionen und Volltextsuche, je Sitzung einmal
   const gaMem = new Map();
+  const gaFile = idx => [...idx.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).find(h => /^BJNR[^#/]*\.html$/.test(h));
+  // Zur Gesamtausgabe springen, möglichst direkt an die Stelle der aktuellen Norm
+  async function openGA(v) {
+    if (!v.N) return;
+    const slug = v.N.slug, file = (v.article && v.article.dataset.file) || v.N.file;
+    const ga = gaFile(await fetchDoc('/' + slug + '/index.html'));
+    if (!ga) { location.href = '/' + slug + '/index.html'; return; }
+    let anchor = '';
+    try {
+      const doc = await loadGA(slug);
+      const hit = doc && gaNorms(doc).find(x => x.file === file);
+      const a = hit && hit.n.querySelector('a[name]');
+      if (a) anchor = '#' + a.getAttribute('name');
+    } catch (e) { /* ohne Sprungmarke */ }
+    location.href = '/' + slug + '/' + ga + anchor;
+  }
   function loadGA(slug) {
     if (!gaMem.has(slug)) gaMem.set(slug, (async () => {
       const idx = await fetchDoc('/' + slug + '/index.html');
-      const ga = [...idx.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).find(h => /^BJNR[^#/]*\.html$/.test(h));
+      const ga = gaFile(idx);
       return ga ? fetchDocRaw('/' + slug + '/' + ga) : null;
     })().catch(e => { gaMem.delete(slug); throw e; }));
     return gaMem.get(slug);
@@ -804,7 +865,7 @@
     return defMem.get(slug);
   }
   async function loadDefsRaw(slug) {
-    const key = 'gx-defs1:' + slug;
+    const key = 'gx-defs3:' + slug;
     try {
       const c = JSON.parse(localStorage.getItem(key) || 'null');
       if (c && Date.now() - c.t < 7 * 864e5) return c.d;
@@ -813,6 +874,27 @@
     const d = doc ? extractDefs(doc, slug) : [];
     try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* voll */ }
     return d;
+  }
+  // Normen der Gesamtausgabe mit Adresse der Einzelseite. Artikel mit Paragraphen (EGBGB Art 246a § 1) stehen dort
+  // als Überschrift "Art 246a" mit nachfolgenden "§ 1", "§ 2" …
+  function gaNorms(root) {
+    const out = [];
+    let art = null;
+    for (const n of root.querySelectorAll('.jnnorm')) {
+      const be = n.querySelector('.jnenbez');
+      if (!be) {
+        const h = n.querySelector('h2 span, h3 span');
+        const m = (h ? h.textContent.replace(/\s+/g, ' ').trim() : '').match(/^Art\.?\s*(\S+)$/);
+        if (m) art = m[1]; // Unterüberschriften innerhalb eines Artikels lassen ihn bestehen
+        continue;
+      }
+      let bez = be.textContent.replace(/\s+/g, ' ').trim();
+      let file = normFile(bez);
+      if (/^Art/.test(bez)) art = null;
+      else if (art && /^§\s*\S+$/.test(bez)) { file = 'art_' + art + '__' + bez.replace(/^§\s*/, '') + '.html'; bez = 'Art ' + art + ' ' + bez; }
+      if (file) out.push({ n, bez, file });
+    }
+    return out;
   }
   function normFile(bez) {
     let m;
@@ -835,10 +917,7 @@
   }
   function extractDefs(doc, slug) {
     const out = [], seen = new Set(), texts = [];
-    for (const n of doc.querySelectorAll('.jnnorm')) {
-      const bez = ((n.querySelector('.jnenbez') || {}).textContent || '').replace(/\s+/g, ' ').trim();
-      const file = normFile(bez);
-      if (!file) continue;
+    for (const { n, bez, file } of gaNorms(doc)) {
       texts.push(n.textContent.replace(/\s+/g, ' '));
       for (const ja of n.querySelectorAll('.jurAbsatz')) {
         const absM = ja.textContent.trim().match(/^\((\d+[a-z]?)\)/);
@@ -852,7 +931,8 @@
             if (/\d|§|Art\.|Abs\.|BGBl|z\.\s?B\.|vgl\.|siehe|usw|weggefallen|aufgehoben|\/|Satz|Nummer|Absatz/.test(inner)) continue;
             const parts = inner.split(/,\s*|\s+oder\s+/);
             if (parts.some(p => /-$/.test(p.trim()))) continue; // "Finanz-, Investitions- und Personalplanung"
-            const s0 = Math.max(t.lastIndexOf('. ', mm.index) + 2, t.lastIndexOf('; ', mm.index) + 2, 0);
+            const pd = t.lastIndexOf('. ', mm.index), ps = t.lastIndexOf('; ', mm.index);
+            const s0 = Math.max(pd < 0 ? 0 : pd + 2, ps < 0 ? 0 : ps + 2);
             let s1 = t.indexOf('. ', mm.index + mm[0].length);
             s1 = s1 < 0 ? t.length : s1 + 1;
             let sent = t.slice(s0, s1).replace(/^\(\d+[a-z]?\)\s*/, '');
@@ -922,7 +1002,7 @@
     return { re: new RegExp('(?<![A-Za-zÄÖÜäöüß0-9-])(?:' + alts.join('|') + ')(?![A-Za-zÄÖÜäöüß0-9-])', 'g'), map };
   }
 
-  // Erstes Vorkommen je Norm markieren; in der definierenden Norm selbst nicht
+  // Erstes Vorkommen je Absatz markieren; in der definierenden Norm selbst nicht
   async function markDefs(root, slug, abbr) {
     if (store('gx-defs') === '0') return;
     const defs = await loadDefs(slug);
@@ -936,13 +1016,16 @@
     for (const art of arts) {
       if (art.dataset.defs) continue;
       art.dataset.defs = '1';
-      const used = new Set();
+      const usedBy = new Map(); // je Absatz neu
       const walker = document.createTreeWalker(art, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walker.nextNode()) nodes.push(walker.currentNode);
       for (const n of nodes) {
         if (!n.data.trim() || n.parentElement.closest('a, .gx-iref, .gx-nh, sup, .gx-num, dt, .gx-note, .gx-tn')) continue;
         const hits = [];
+        const scope = n.parentElement.closest('.gx-abs') || art;
+        if (!usedBy.has(scope)) usedBy.set(scope, new Set());
+        const used = usedBy.get(scope);
         M.re.lastIndex = 0;
         let m;
         while ((m = M.re.exec(n.data))) {
@@ -1128,10 +1211,10 @@
     v.toc = el('div', { class: 'gx-toc', text: '…' });
     v.root = el('section', { class: 'gx-view' + (isMain ? ' gx-view-a' : ' gx-view-b') });
     const w = parseInt(store(wKey), 10);
-    if (w >= 200 && w <= 520) v.root.style.setProperty('--navw', w + 'px');
+    if (w >= 200) v.root.style.setProperty('--navw', w + 'px');
     if (store(hKey) === '1') v.root.classList.add('gx-nav-hidden');
     // Links: Inhaltsverzeichnis links, Griff an dessen rechtem Rand. Rechts: gespiegelt.
-    const g = grip(isMain ? 'gx-grip' : 'gx-grip gx-grip-l', v.root, '--navw', ev => Math.max(200, Math.min(520, Math.round(isMain
+    const g = grip(isMain ? 'gx-grip' : 'gx-grip gx-grip-l', v.root, '--navw', ev => Math.max(200, Math.min(v.root.getBoundingClientRect().width - 380, Math.round(isMain
       ? ev.clientX - v.root.getBoundingClientRect().left
       : v.root.getBoundingClientRect().right - ev.clientX))), wKey);
     v.nav = el('nav', { class: 'gx-nav', 'aria-label': 'Inhaltsverzeichnis' }, g, v.crumb, v.toc);
@@ -1144,33 +1227,61 @@
 
     // Kopf über den Normen: Inhaltsverzeichnis · Gesetz (mittig) · Suche – rechts gespiegelt
     v.lawEl = el('a', { class: 'gx-vlaw', href: '#' });
-    v.input = el('input', { 'aria-label': 'Norm springen oder im Gesetz suchen', placeholder: isMain ? '823 bgb oder Stichwort' : '253 zpo oder Stichwort', spellcheck: 'false', autocomplete: 'off' });
+    v.input = el('input', { 'aria-label': 'Norm springen oder im Gesetz suchen', placeholder: isMain ? '823 bgb, Gesetz oder Stichwort' : '253 zpo, Gesetz oder Stichwort', spellcheck: 'false', autocomplete: 'off' });
     // Trefferliste unter dem Suchfeld
     v.sres = el('div', { class: 'gx-sres' + (isMain ? ' gx-sres-r' : ''), role: 'listbox' });
     v.sres.hidden = true;
     let sTimer = null, sId = 0, sItems = [], sActive = -1, sTerms = [];
     const sHide = () => { v.sres.hidden = true; sActive = -1; };
     const sSet = i => { sItems.forEach((x, k) => x.classList.toggle('gx-sact', k === i)); sActive = i; if (sItems[i]) sItems[i].scrollIntoView({ block: 'nearest' }); };
-    const sOpen = a => { if (!a) return; v.pendingQ = sTerms; sHide(); v.input.blur(); a.click(); };
+    const sOpen = a => {
+      if (!a) return;
+      sHide(); v.input.blur();
+      if (a._law) { openLaw(a._law); return; }
+      v.pendingQ = sTerms; a.click();
+    };
+    // Gesetz öffnen: erste Norm laut Inhaltsverzeichnis
+    const openLaw = async slug => {
+      v.input.value = '';
+      let d = null;
+      try { d = await loadToc(slug); } catch (e) { /* ohne Verzeichnis */ }
+      const first = d && d.find(x => x.f);
+      const u = first ? '/' + slug + '/' + first.f : '/' + slug + '/index.html';
+      if (NORM_RE.test(u)) v.go(u); else if (isMain) location.href = u;
+    };
     const runSearch = async () => {
       const val = v.input.value.trim();
-      if (/\d/.test(val) || val.replace(/"/g, '').length < 3) { sHide(); return; }
+      if (/\d/.test(val) || val.replace(/"/g, '').length < 2) { sHide(); return; }
+      await lawIndex();
+      const { laws, exact } = /"/.test(val) ? { laws: [], exact: false } : lawMatches(val);
+      const lawItems = laws.map(l => {
+        const a = el('a', { class: 'gx-sitem gx-slaw', href: '/' + l.slug + '/index.html', role: 'option' },
+          el('span', { class: 'gx-stitle' }, l.label ? el('b', { text: l.label + ' ' }) : '', l.title || (l.label ? '' : l.slug)),
+          el('span', { class: 'gx-ssnip', text: 'Gesetz öffnen' }));
+        a._law = l.slug;
+        return a;
+      });
       const { terms, slug } = parseQuery(val, v.N ? v.N.slug : lawSlug);
-      if (!terms.length) { sHide(); return; }
       const id = ++sId;
-      if (!ftMem.has(slug)) { v.sres.replaceChildren(el('div', { class: 'gx-shead', text: 'Gesetz wird geladen …' })); v.sres.hidden = false; }
-      let hits;
-      try { hits = await searchLaw(slug, terms); } catch (e) { hits = null; }
+      let hits = [];
+      if (!exact && terms.length && val.replace(/"/g, '').length >= 3) {
+        if (!ftMem.has(slug)) { v.sres.replaceChildren(el('div', { class: 'gx-shead', text: 'Gesetz wird geladen …' })); v.sres.hidden = false; }
+        try { hits = await searchLaw(slug, terms); } catch (e) { hits = null; }
+      }
       if (id !== sId || document.activeElement !== v.input) return;
+      if (!lawItems.length && hits && !hits.length && (exact || val.replace(/"/g, '').length < 3)) { sHide(); return; }
       sTerms = terms;
       const abbr = REV[slug] || (v.N && v.N.slug === slug ? v.N.lawAbbr : slug.toUpperCase());
       const head = hits == null ? 'Suche nicht möglich (keine Gesamtausgabe)' : !hits.length ? 'Keine Treffer in ' + abbr
         : hits.length + ' Treffer in ' + abbr + (hits.length > 60 ? ' · die ersten 60' : '');
-      sItems = (hits || []).slice(0, 60).map(({ n }) => el('a', { class: 'gx-sitem', href: '/' + slug + '/' + n.file, role: 'option' },
+      const hitItems = (hits || []).slice(0, 60).map(({ n }) => el('a', { class: 'gx-sitem', href: '/' + slug + '/' + n.file, role: 'option' },
         el('span', { class: 'gx-stitle' }, el('b', { text: nbsp(n.bez.replace(/^Art\s+/, 'Art. ')) + ' ' }), hlText(n.tit, terms)),
         el('span', { class: 'gx-ssnip' }, snippet(n.text, terms))));
+      sItems = [...lawItems, ...hitItems];
       sItems.forEach((a, k) => { a.addEventListener('mousedown', e => { e.preventDefault(); sOpen(a); }); a.addEventListener('mousemove', () => sSet(k)); });
-      v.sres.replaceChildren(el('div', { class: 'gx-shead', text: head }), ...sItems);
+      const showHits = !exact && val.replace(/"/g, '').length >= 3 && (!lawItems.length || (hits && hits.length));
+      v.sres.replaceChildren(...(lawItems.length ? [el('div', { class: 'gx-shead', text: lawItems.length === 1 ? 'Gesetz' : 'Gesetze' }), ...lawItems] : []),
+        ...(showHits ? [el('div', { class: 'gx-shead' + (lawItems.length ? ' gx-shead2' : ''), text: head }), ...hitItems] : []));
       v.sres.hidden = false; v.sres.scrollTop = 0; sActive = -1;
     };
     v.input.addEventListener('input', () => { clearTimeout(sTimer); sTimer = setTimeout(runSearch, 250); });
@@ -1185,17 +1296,19 @@
     const form = el('form', { class: 'gx-search', role: 'search', onsubmit: e => {
       e.preventDefault();
       if (!/\d/.test(v.input.value)) { if (!v.sres.hidden && sItems.length) sOpen(sItems[Math.max(0, sActive)]); else runSearch(); return; }
+      // "823 bgb" springt; eine Zahl allein bleibt im Gesetz der Ansicht
       const u = jumpUrl(v.input.value, v.N ? v.N.slug : lawSlug);
       if (!u) return;
       if (isMain) { if (NORM_RE.test(u)) { navMain(u); v.input.value = ''; v.input.blur(); } else location.href = u; }
       else if (!/index\.html$/.test(u)) { v.load(u); v.input.value = ''; v.input.blur(); }
     } }, icon('search'), v.input, isMain ? el('kbd', { text: '/' }) : null, v.sres);
     const tocBtn = el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Inhaltsverzeichnis ein- oder ausblenden', title: 'Inhaltsverzeichnis', onclick: v.toggleNav }, icon('list'));
+    const gaBtn = el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Gesamtausgabe öffnen', title: 'Gesamtausgabe: alle Normen auf einer Seite (Originalansicht)', onclick: () => openGA(v) }, icon('book'));
     const side = (cls, ...k) => el('div', { class: 'gx-cside ' + cls }, ...k);
     v.cbar = el('div', { class: 'gx-cbar' },
-      isMain ? side('gx-cl', tocBtn) : side('gx-cl', form),
+      isMain ? side('gx-cl', tocBtn, gaBtn) : side('gx-cl', form),
       el('div', { class: 'gx-cmid' }, v.lawEl),
-      isMain ? side('gx-cr', form) : side('gx-cr', tocBtn, el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Rechte Ansicht schließen', title: 'Schließen', onclick: closeSplit }, icon('x'))));
+      isMain ? side('gx-cr', form) : side('gx-cr', gaBtn, tocBtn, el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Rechte Ansicht schließen', title: 'Schließen', onclick: closeSplit }, icon('x'))));
     // Darunter: Abschnitt mit Pfeilen
     v.prevArrow = el('a', { class: 'gx-gnav gx-off', href: '#' }, icon('left'));
     v.nextArrow = el('a', { class: 'gx-gnav gx-off', href: '#' }, icon('right'));
@@ -1653,6 +1766,7 @@
       left: '<path d="M15 6l-6 6 6 6"/>',
       right: '<path d="M9 6l6 6-6 6"/>',
       menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+      book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
       list: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
       columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
       x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -1668,7 +1782,7 @@
   }
 
   const SWITCH_CSS = `
-.gx-switch{position:fixed;right:24px;bottom:24px;z-index:40;height:44px;display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;border:1px solid #e2e1dc;border-radius:22px;background:#fff;font:500 13px Inter,system-ui,-apple-system,sans-serif;color:#4a4a46;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.gx-switch{position:fixed;right:16px;top:10px;z-index:40;height:44px;display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;border:1px solid #e2e1dc;border-radius:22px;background:#fff;font:500 13px Inter,system-ui,-apple-system,sans-serif;color:#4a4a46;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .gx-switch-k{width:34px;height:20px;border-radius:10px;background:#c9c8c2;position:relative;display:block;transition:background .15s}
 .gx-switch-k span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:8px;background:#fff;display:block;transition:left .15s}
 .gx-switch[aria-checked="true"] .gx-switch-k{background:#1e3a8a}
@@ -1715,7 +1829,7 @@ body.gx{overflow:hidden}
 .gx-view-b{flex:0 0 var(--pane);max-width:calc(100vw - 420px);border-left:1px solid var(--fieldline)}
 .gx-vbody{flex:1;min-height:0;display:flex}
 .gx-view-b .gx-vbody{flex-direction:row-reverse}
-.gx-nav{width:var(--navw);flex-shrink:0;border-right:1px solid var(--line);position:relative;display:flex;flex-direction:column;font-size:13px;background:var(--page)}
+.gx-nav{width:min(var(--navw),calc(100% - 380px));flex-shrink:0;border-right:1px solid var(--line);position:relative;display:flex;flex-direction:column;font-size:13px;background:var(--page)}
 .gx-view-b .gx-nav{border-right:0;border-left:1px solid var(--line)}
 .gx-view.gx-nav-hidden .gx-nav{display:none}
 .gx-grip{position:absolute;top:0;right:-9px;bottom:0;width:18px;cursor:col-resize;display:flex;align-items:center;justify-content:center;z-index:3;touch-action:none}
@@ -1753,7 +1867,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-search{position:relative}
 .gx-sres{position:absolute;top:calc(100% + 6px);left:0;z-index:45;width:520px;max-width:calc(100vw - 40px);max-height:70vh;overflow-y:auto;background:var(--page);border:1px solid var(--fieldline);border-radius:8px;box-shadow:0 8px 28px var(--shadow);padding:4px 0;cursor:default}
 .gx-sres-r{left:auto;right:0}
-.gx-shead{padding:8px 14px 6px;font-size:12px;color:var(--mute)}
+.gx-shead{padding:8px 14px 6px;font-size:12px;color:var(--mute)}.gx-shead2{border-top:1px solid var(--line);margin-top:4px}
 .gx-sitem{display:block;padding:8px 14px;border-top:1px solid var(--line);color:var(--ink)!important;text-decoration:none!important}
 .gx-sitem.gx-sact{background:var(--hl)}
 .gx-stitle{display:block;font-size:13px;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
