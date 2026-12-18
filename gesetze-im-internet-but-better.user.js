@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.0.0
+// @version      1.0.3
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -1592,7 +1592,7 @@
       return el('label', { class: 'gx-opt' + (dep ? ' gx-opt-sub' : '') }, i, el('span', { text: label }));
     };
     const oDefs = optItem('Legaldefinitionen markieren', 'gx-defs', store('gx-defs') === '1');
-    const oBasic = optItem('Auch Grundbegriffe (z. B. Anspruch, Erbe, Abtretung)', 'gx-defs-basic', store('gx-defs-basic') === '1', true);
+    const oBasic = optItem('Auch Grundbegriffe (zB Anspruch, Erbe, Abtretung)', 'gx-defs-basic', store('gx-defs-basic') === '1', true);
     const syncOpts = () => { const on = oDefs.querySelector('input').checked; oBasic.querySelector('input').disabled = !on; oBasic.classList.toggle('gx-dis', !on); };
     syncOpts();
     const oCite = el('label', { class: 'gx-opt' }, (() => {
@@ -1795,7 +1795,7 @@
 :root{--page:#fff;--ink:#333;--head:#1b1b19;--mute:#6b6b66;--faint:#888;--line:#ecebe6;--field:#f7f7f4;--fieldline:#e2e1dc;
 --box:#f4f6fa;--boxline:#dfe5ef;--link:#1e40af;--ul:rgba(30,64,175,.6);--hl:#e6ecf7;--hlt:#fdf0b6;--dash:var(--faint);--shadow:rgba(0,0,0,.12);--pane:50vw;color-scheme:light}
 :root[data-gx-theme="dark"]{--page:#1e1b17;--ink:#d3c9bb;--head:#e8dfd1;--mute:#a89d8f;--faint:#958a7c;--line:#2f2a24;--field:#27231e;--fieldline:#37312a;
---box:#27231e;--boxline:#37312a;--link:#8fb4e8;--ul:rgba(143,180,232,.55);--hl:#332e27;--hlt:#5c4b1e;--dash:#b5a790;--shadow:rgba(0,0,0,.5);color-scheme:dark}
+--box:#27231e;--boxline:#37312a;--link:#8fb4e8;--ul:#8fb4e8;--hl:#332e27;--hlt:#5c4b1e;--dash:#e0b45c;--shadow:rgba(0,0,0,.5);color-scheme:dark}
 [data-gx-theme="dark"] .gx-switch{background:var(--field);border-color:var(--fieldline);color:var(--ink)}
 [data-gx-theme="dark"] .gx-switch[aria-checked="true"] .gx-switch-k{background:var(--link)}
 *{box-sizing:border-box}
@@ -1815,7 +1815,7 @@ body.gx{overflow:hidden}
 .gx-hbtn{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--fieldline);border-radius:8px;background:var(--page);font:inherit;font-size:13px;font-weight:500;color:var(--mute);cursor:pointer;white-space:nowrap}
 .gx-hbtn:hover{color:var(--head)}
 .gx-optwrap{position:relative}.gx-optbtn{padding:0 9px}
-.gx-optpanel{position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:var(--page);border:1px solid var(--fieldline);border-radius:8px;box-shadow:0 6px 24px var(--shadow);padding:8px 4px;width:max-content;max-width:320px}
+.gx-optpanel{position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:var(--page);border:1px solid var(--fieldline);border-radius:8px;box-shadow:0 6px 24px var(--shadow);padding:8px 4px;width:max-content}
 .gx-opt{display:flex;align-items:center;gap:9px;padding:6px 12px;font-size:13px;color:var(--ink);cursor:pointer;white-space:nowrap}
 .gx-opt input{margin:0;accent-color:var(--link)}.gx-opthr{border:0;border-top:1px solid var(--line);margin:6px 8px}.gx-opt-sub{padding-left:34px}.gx-opt.gx-dis{opacity:.45;cursor:default}
 .gx-def{color:inherit!important;text-decoration:underline dashed!important;text-decoration-color:var(--dash)!important;text-decoration-thickness:1px!important;text-underline-offset:3px}
@@ -1897,6 +1897,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-abs{margin:0;text-align:left;text-wrap:pretty}
 .gx-tn{font-size:11px;color:var(--faint)}
 .gx-iref{text-decoration:underline dotted;text-decoration-color:var(--ul);text-underline-offset:3px;cursor:default}
+.gx-iref,.gx-def{text-decoration-thickness:1.5px!important}
 .gx-iref:hover{text-decoration-style:solid}
 .gx-cite .gx-art .gx-s,.gx-cite .gx-art .gx-num,.gx-cite .gx-complex dt{cursor:copy}
 .gx-cite .gx-art .gx-s{padding:0 2px}
