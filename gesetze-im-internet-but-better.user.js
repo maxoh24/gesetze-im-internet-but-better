@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.1.0
+// @version      1.2.1
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -873,21 +873,6 @@
   // Gesamtausgabe eines Gesetzes (eine Seite mit allen Normen); für Definitionen und Volltextsuche, je Sitzung einmal
   const gaMem = new Map();
   const gaFile = idx => [...idx.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).find(h => /^BJNR[^#/]*\.html$/.test(h));
-  // Zur Gesamtausgabe springen, möglichst direkt an die Stelle der aktuellen Norm
-  async function openGA(v) {
-    if (!v.N) return;
-    const slug = v.N.slug, file = (v.article && v.article.dataset.file) || v.N.file;
-    const ga = gaFile(await fetchDoc('/' + slug + '/index.html'));
-    if (!ga) { location.href = '/' + slug + '/index.html'; return; }
-    let anchor = '';
-    try {
-      const doc = await loadGA(slug);
-      const hit = doc && gaNorms(doc).find(x => x.file === file);
-      const a = hit && hit.n.querySelector('a[name]');
-      if (a) anchor = '#' + a.getAttribute('name');
-    } catch (e) { /* ohne Sprungmarke */ }
-    location.href = '/' + slug + '/' + ga + anchor;
-  }
   function loadGA(slug) {
     if (!gaMem.has(slug)) gaMem.set(slug, (async () => {
       const idx = await fetchDoc('/' + slug + '/index.html');
@@ -1237,7 +1222,7 @@
 
   // ---------- Ansichten ----------
   // Eine Ansicht = Inhaltsverzeichnis + Normenstrom + Pfeile. Links die Hauptansicht (Seite), rechts optional eine zweite.
-  const MODE = () => (store('gx-mode') === 'norm' ? 'norm' : 'abschnitt');
+  const MODE = () => { const m = store('gx-mode'); return m === 'norm' || m === 'gesetz' ? m : 'abschnitt'; };
   let viewA = null, viewB = null, activeView = null;
 
   function createView(isMain) {
@@ -1340,12 +1325,11 @@
       else if (!/index\.html$/.test(u)) { v.load(u); v.input.value = ''; v.input.blur(); }
     } }, icon('search'), v.input, isMain ? el('kbd', { text: '/' }) : null, v.sres);
     const tocBtn = el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Inhaltsverzeichnis ein- oder ausblenden', title: 'Inhaltsverzeichnis', onclick: v.toggleNav }, icon('list'));
-    const gaBtn = el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Gesamtausgabe öffnen', title: 'Gesamtausgabe: alle Normen auf einer Seite (Originalansicht)', onclick: () => openGA(v) }, icon('book'));
     const side = (cls, ...k) => el('div', { class: 'gx-cside ' + cls }, ...k);
     v.cbar = el('div', { class: 'gx-cbar' },
-      isMain ? side('gx-cl', tocBtn, gaBtn) : side('gx-cl', form),
+      isMain ? side('gx-cl', tocBtn) : side('gx-cl', form),
       el('div', { class: 'gx-cmid' }, v.lawEl),
-      isMain ? side('gx-cr', form) : side('gx-cr', gaBtn, tocBtn, el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Rechte Ansicht schließen', title: 'Schließen', onclick: closeSplit }, icon('x'))));
+      isMain ? side('gx-cr', form) : side('gx-cr', tocBtn, el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Rechte Ansicht schließen', title: 'Schließen', onclick: closeSplit }, icon('x'))));
     // Darunter: Abschnitt mit Pfeilen
     v.prevArrow = el('a', { class: 'gx-gnav gx-off', href: '#' }, icon('left'));
     v.nextArrow = el('a', { class: 'gx-gnav gx-off', href: '#' }, icon('right'));
@@ -1396,7 +1380,7 @@
       const q = v.pendingQ; v.pendingQ = null;
       // Norm steht schon in der angezeigten Abschnittsansicht: nur dorthin springen
       const file = url.split('/').pop();
-      const sib = !force && v.N && MODE() === 'abschnitt' && v.N.slug === url.split('/').filter(Boolean)[0] && v.stream.querySelector('[data-file="' + file + '"]');
+      const sib = !force && v.N && MODE() !== 'norm' && v.N.slug === url.split('/').filter(Boolean)[0] && v.stream.querySelector('[data-file="' + file + '"]');
       if (sib) {
         if (v.article) v.article.classList.remove('gx-cur-norm');
         sib.classList.add('gx-cur-norm');
@@ -1405,8 +1389,10 @@
         if (isMain) document.title = sib.dataset.title || document.title;
         else sessionStorage.setItem('gx-pane', url);
         v.userScrolled = false; v.toCurrent();
+        if (MODE() === 'gesetz' && v.syncToc) v.syncToc(file);
         return;
       }
+      v.syncToc = null;
       const id = ++v.loadId;
       v.userScrolled = false;
       await lawIndex(); // Gesamtverzeichnis (aus dem Speicher sofort da)
@@ -1468,6 +1454,32 @@
         toc.append(node);
       });
       v.toc.replaceWith(toc); v.toc = toc;
+      // Im Gesetz-Modus: Verzeichnis, Pfad und Pfeile der Norm anpassen, die gerade oben steht
+      v.syncToc = file => {
+        const k = d.findIndex(x => x.f === file);
+        if (k < 0 || v.syncedFile === file) return;
+        v.syncedFile = file;
+        rows.forEach(r => { if (r.classList.contains('gx-cur')) { r.classList.remove('gx-cur'); r.removeAttribute('aria-current'); } });
+        rows[k].classList.add('gx-cur'); rows[k].setAttribute('aria-current', 'page');
+        const tr = toc.getBoundingClientRect(), rr = rows[k].getBoundingClientRect();
+        if (rr.top < tr.top || rr.bottom > tr.bottom) toc.scrollTop += rr.top - tr.top - toc.clientHeight / 3;
+        const st = [];
+        for (let j = 0; j < k; j++) if (d[j].h != null) {
+          const kk = kindOf(d[j].h);
+          const i = st.findIndex(x => x.k === kk || x.k.toLowerCase() === 'unter' + kk.toLowerCase());
+          if (i >= 0) st.length = i;
+          st.push({ k: kk, h: d[j].h, n: d[j].n });
+        }
+        v.crumb.textContent = [N.lawAbbr, ...st.map(x => x.h)].join(' › ');
+        v.crumb.title = st.map(x => x.h + (x.n ? ' – ' + x.n : '')).join('\n');
+        const last = st[st.length - 1];
+        v.groupLabel.textContent = last ? [last.h, last.n].filter(Boolean).join(' · ') : N.lawAbbr;
+        let p = k - 1; while (p >= 0 && !d[p].f) p--;
+        let q = k + 1; while (q < d.length && !d[q].f) q++;
+        const sh = j => d[j].x.split(' ').slice(0, 2).join(' ');
+        v.setTargets(p >= 0 ? base + d[p].f : null, q < d.length ? base + d[q].f : null, p >= 0 ? 'Vorherige Norm: ' + sh(p) : null, q < d.length ? 'Nächste Norm: ' + sh(q) : null);
+      };
+      v.syncedFile = null;
       if (curCrumb) {
         v.crumb.textContent = [N.lawAbbr, ...curCrumb.map(s => s.h)].join(' › ');
         v.crumb.title = curCrumb.map(s => s.h + (s.n ? ' – ' + s.n : '')).join('\n');
@@ -1502,6 +1514,11 @@
         v.setTargets(pIdx >= 0 ? base + d[pIdx].f : null, nIdx >= 0 ? base + d[nIdx].f : null,
           pIdx >= 0 ? lab(pIdx, 'Vorheriger Abschnitt') : null, nIdx >= 0 ? lab(nIdx, 'Nächster Abschnitt') : null);
         loadGroup(v, d, curIdx, ga, gb, N, id);
+      } else if (mode === 'gesetz') {
+        const pl = N.prev && short(N.prev.split('/').pop()), nl = N.next && short(N.next.split('/').pop());
+        v.setTargets(N.prev, N.next, pl ? 'Vorherige Norm: ' + pl : null, nl ? 'Nächste Norm: ' + nl : null);
+        v.groupLabel.textContent = [grp && grp.h, grp && grp.n].filter(Boolean).join(' · ') || N.lawAbbr;
+        loadWhole(v, N, id);
       } else {
         const pl = N.prev && short(N.prev.split('/').pop()), nl = N.next && short(N.next.split('/').pop());
         v.setTargets(N.prev, N.next, pl ? 'Vorherige Norm: ' + pl : null, nl ? 'Nächste Norm: ' + nl : null);
@@ -1558,6 +1575,78 @@
     v.toCurrent();
   }
 
+  // Ganzes Gesetz untereinander (aus der Gesamtausgabe); Text wird erst kurz vor dem Sichtbarwerden gesetzt
+  async function loadWhole(v, N, id) {
+    let doc;
+    try { doc = await loadGA(N.slug); } catch (e) { doc = null; }
+    if (id !== v.loadId) return;
+    if (!doc) { v.stream.prepend(el('p', { class: 'gx-phint', text: 'Für dieses Gesetz gibt es keine Gesamtausgabe.' })); return; }
+    const base = '/' + N.slug + '/';
+    const out = [];
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      fill(e.target);
+    }), { root: v.main, rootMargin: '1500px 0px' });
+    const fill = sec => {
+      const n = sec._n; if (!n) return; sec._n = null;
+      const abs = [...n.querySelectorAll('.jnhtml > div > .jurAbsatz')].filter(x => x.textContent.replace(/\s+/g, '').replace('*)', '') !== '');
+      const ph = sec.querySelector('.gx-loading');
+      if (!abs.length) { sec.classList.add('gx-gone'); if (ph) ph.remove(); return; }
+      const ctx = { slug: N.slug, file: sec.dataset.file };
+      ph.replaceWith(el('div', { class: 'gx-text' }, ...abs.map(x => renderAbsatz(x, ctx))));
+      markDefs(sec, N.slug, N.lawAbbr);
+    };
+    let art = null;
+    for (const n of doc.querySelectorAll('.jnnorm')) {
+      const be = n.querySelector('.jnenbez');
+      if (!be) {
+        // Gliederungsüberschrift (Buch, Abschnitt, Titel …)
+        const h = n.querySelector('h2, h3');
+        const t = h ? [...h.querySelectorAll('span')].map(x => x.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean) : [];
+        if (!t.length) continue;
+        const m = t[0].match(/^Art\.?\s*(\S+)$/); if (m) art = m[1];
+        out.push(el('div', { class: 'gx-ghead' + (h.tagName === 'H3' ? ' gx-ghead-sub' : '') }, el('span', { class: 'gx-ghk', text: t[0] }), t[1] ? el('span', { text: t.slice(1).join(' ') }) : null));
+        continue;
+      }
+      let bez = be.textContent.replace(/\s+/g, ' ').trim();
+      let file = normFile(bez);
+      if (/^Art/.test(bez)) art = null;
+      else if (art && /^§\s*\S+$/.test(bez)) { file = 'art_' + art + '__' + bez.replace(/^§\s*/, '') + '.html'; bez = 'Art ' + art + ' ' + bez; }
+      if (!file) continue;
+      if (file === N.file) { out.push(v.article); continue; }
+      const tit = ((n.querySelector('.jnentitel') || {}).textContent || '').replace(/\s+/g, ' ').trim();
+      const len = (n.querySelector('.jnhtml') || n).textContent.length;
+      const ph = el('div', { class: 'gx-text gx-loading' });
+      ph.style.minHeight = Math.min(4000, Math.round(len / 90) * 24 + 8) + 'px';
+      const sec = el('section', { class: 'gx-art gx-sib', 'data-file': file, 'data-bez': bez, 'data-law': N.lawAbbr, 'data-title': bez + ' ' + N.lawAbbr + (tit ? ' – ' + tit : '') },
+        normHead(bez, N.lawAbbr, tit, base + file), ph);
+      sec._n = n;
+      out.push(sec);
+    }
+    if (!out.includes(v.article)) return;
+    v.stream.replaceChildren(...out);
+    v.toCurrent();
+    out.forEach(x => { if (x._n) io.observe(x); });
+    // Nachbarn sofort, damit die Lage um die aktuelle Norm stabil ist
+    const i = out.indexOf(v.article);
+    out.slice(Math.max(0, i - 3), i + 4).forEach(x => { if (x._n) { io.unobserve(x); fill(x); } });
+    v.toCurrent();
+    // beim Scrollen: oberste sichtbare Norm im Verzeichnis markieren
+    const secs = out.filter(x => x.dataset && x.dataset.file);
+    let raf = 0;
+    const spy = () => {
+      raf = 0;
+      if (id !== v.loadId) { v.main.removeEventListener('scroll', onScroll); return; }
+      const top = v.main.getBoundingClientRect().top + 90;
+      let lo = 0, hi = secs.length - 1;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (secs[mid].getBoundingClientRect().bottom < top) lo = mid + 1; else hi = mid; }
+      if (secs[lo] && v.syncToc) v.syncToc(secs[lo].dataset.file);
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(spy); };
+    v.main.addEventListener('scroll', onScroll, { passive: true });
+  }
+
   function openSplit(url, restoring) {
     if (!viewB) {
       viewB = createView(false);
@@ -1598,14 +1687,15 @@
     // Obere Leiste: nur Einstellungen, die für beide Seiten gelten
     const bNorm = el('button', { type: 'button', title: 'Nur die aufgerufene Norm', text: 'Norm', onclick: () => setMode('norm') });
     const bAbs = el('button', { type: 'button', title: 'Alle Normen der Gliederungseinheit', text: 'Abschnitt', onclick: () => setMode('abschnitt') });
-    const syncMode = () => { bNorm.setAttribute('aria-pressed', String(MODE() === 'norm')); bAbs.setAttribute('aria-pressed', String(MODE() === 'abschnitt')); };
+    const bLaw = el('button', { type: 'button', title: 'Das ganze Gesetz untereinander', text: 'Gesamtansicht', onclick: () => setMode('gesetz') });
+    const syncMode = () => { bNorm.setAttribute('aria-pressed', String(MODE() === 'norm')); bAbs.setAttribute('aria-pressed', String(MODE() === 'abschnitt')); bLaw.setAttribute('aria-pressed', String(MODE() === 'gesetz')); };
     const setMode = m => {
       if (m === MODE()) return;
       store('gx-mode', m); syncMode();
       [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); });
     };
     syncMode();
-    const seg = el('div', { class: 'gx-seg', role: 'group', 'aria-label': 'Anzeige' }, bNorm, bAbs);
+    const seg = el('div', { class: 'gx-seg', role: 'group', 'aria-label': 'Anzeige' }, bNorm, bAbs, bLaw);
     const splitBtn = el('button', { class: 'gx-hbtn gx-splitbtn', type: 'button', 'aria-pressed': 'false', title: 'Zweites Gesetz daneben öffnen', onclick: () => (viewB ? closeSplit() : openSplit(null)) },
       icon('columns'), el('span', { text: 'Parallelansicht' }));
     const themeIcon = el('span', { class: 'gx-ticon' });
@@ -1950,6 +2040,7 @@ a.gx-g:hover{text-decoration:underline}
 
 .gx-text{font-size:13px;line-height:16.9px;display:flex;flex-direction:column;gap:13px}
 .gx-loading{color:var(--faint)}
+.gx-ghead{text-align:center;margin:18px 0 2px;color:var(--head);font-weight:600;display:flex;flex-direction:column;gap:2px;text-wrap:pretty}.gx-ghead .gx-ghk{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.gx-ghead-sub{margin-top:8px}
 .gx-gone{padding-bottom:4px}.gx-gone .gx-nh{margin-bottom:8px;color:var(--faint)}
 .gx-abs{margin:0;text-align:left;text-wrap:pretty}
 .gx-tn{font-size:11px;color:var(--faint)}

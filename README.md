@@ -8,13 +8,13 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 ## Features
 
 #### Bessere Darstellung
-- Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus, Einzelnorm- und Abschnittsanzeige, usw. 
+- Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus, Norm-, Abschnitts- und Gesamtansicht, usw. 
 
 #### Bessere Funktionalität
 - **Verlinkte §§.** Verweise auf Paragraphen sind nun verlinkt.
 - **Vorschau.** Beim Hovern mit der Maus über einen Verweis erscheint eine absatzgenaue Vorschau der Norm, auf die verwiesen wird.
 - **Interne Verweise.** Beim Hovern über Verweise innerhalb einer Norm wird die entsprechende Stelle / werden die entsprechenden Stellen farbig hervorgehoben. Ein Klick springt zur Stelle; der Pfeil-Knopf daneben führt zurück zum Verweis.
-- **Gesamtausgabe.** Das Buch-Symbol neben dem Inhaltsverzeichnis öffnet das ganze Gesetz auf einer Seite, direkt an der Stelle der aktuellen Norm; „Zur Einzelansicht“ führt zurück.
+- **Gesamtansicht.** Oben links auf „Gesamtansicht“ klicken: Das ganze Gesetz steht untereinander, direkt an der Stelle der aktuellen Norm; das Inhaltsverzeichnis läuft beim Scrollen mit.
 - **(optional) Verlinkte Legaldefinitionen.** In den Einstellungen können verlinkte Legaldefinitionen an-/ausgeschaltet werden. Standard: Aus. Sehr häufige Grundbegriffe (zB Anspruch, Erbe, Abtretung) lassen sich gesondert einblenden.
 - **(optional) Punktgenaue Normzitate.** Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz-, Satz- oder Listennummer die genaue Fundstelle, zB `§ 356 Abs. 5 Nr. 2 lit. b BGB`. Kopiert man anschließend den Link aus der Adresszeile und ruft ihn später wieder auf, wird die ausgewählte Stelle für einen kurzen Moment farblich hervorgehoben, um das Auffinden zu erleichtern.  
 
