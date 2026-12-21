@@ -1,9 +1,18 @@
 # Änderungen
 
+## 1.4.1 (21.12.2026)
+**Fehlerbehebungen**
+- Weggefallene Normbereiche (zB §§ 3 bis 6 BGB) fehlten in Abschnitts- und Gesamtansicht und ließen sich nicht öffnen. Sie erscheinen jetzt ausgegraut wie einzelne weggefallene Normen.
+- Weggefallene Normen, deren Text nur aus „-“ besteht (zB § 23 BGB), werden ebenfalls ausgegraut.
+- Die Breite des Inhaltsverzeichnisses lässt sich in der Gesamtansicht wieder flüssig verstellen.
+- Der Hinweis nach einem Update fasst jetzt alle Neuerungen seit dem letzten Besuch zusammen.
+
 ## 1.4.0 (21.12.2026)
+**Neu**
 - Nach einem Update zeigt das Skript einmalig unten rechts, was neu ist (mit Link hierher). Bei einer Neuinstallation erscheint der Hinweis nicht.
 
 ## 1.3.0 (21.12.2026)
+**Neu**
 - `↑` `↓` springen in der Abschnitts- und Gesamtansicht genau eine Norm zurück bzw. vor.
 - `←` `→` und die Pfeile über der Norm springen in der Gesamtansicht zum Beginn des vorigen bzw. nächsten Abschnitts.
 
@@ -11,11 +20,15 @@
 - Der neue Modus heißt jetzt „Gesamtansicht“.
 
 ## 1.2.0 (19.12.2026)
-- Neu: Gesamtansicht. Das ganze Gesetz steht untereinander im neuen Look; das Inhaltsverzeichnis läuft beim Scrollen mit. Ersetzt den bisherigen Buch-Knopf (Original-Gesamtausgabe).
+**Neu**
+- Gesamtansicht: Das ganze Gesetz steht untereinander im neuen Look; das Inhaltsverzeichnis läuft beim Scrollen mit. Ersetzt den bisherigen Buch-Knopf (Original-Gesamtausgabe).
 
 ## 1.1.0 (18.12.2026)
+**Neu**
 - Interne Verweise sind klickbar: Ein Klick springt zur Stelle, ein Pfeil-Knopf führt zurück.
-- Suche kennt die amtlichen Abkürzungen aller Gesetze auf gesetze-im-internet.de, unabhängig von Groß- und Kleinschreibung (zB `kwg`, `1 kwg`, `sgb 5`).
+- Die Suche kennt die amtlichen Abkürzungen aller Gesetze auf gesetze-im-internet.de, unabhängig von Groß- und Kleinschreibung (zB `kwg`, `1 kwg`, `sgb 5`).
+
+**Fehlerbehebungen**
 - Satznummern: „ABl.“, „BGBl.“, „Co.“ und Ordnungszahlen („des 65. Lebensjahres“) beenden keinen Satz mehr (betraf v. a. KWG, WpHG und andere Finanzgesetze).
 
 ## 1.0.3 (18.12.2026)
@@ -25,6 +38,7 @@
 - Nachtmodus: besser sichtbare Unterstreichungen.
 
 ## 1.0.1 (18.12.2026)
+**Fehlerbehebungen**
 - Optionsmenü: Text lief über den Rand.
 
 ## 1.0.0 (18.12.2026)

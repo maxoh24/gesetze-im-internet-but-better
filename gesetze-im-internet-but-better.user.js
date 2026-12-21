@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.4.0
+// @version      1.4.1
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -18,9 +18,14 @@
 (function () {
   'use strict';
 
-  // Hinweis nach einem Update (einmal pro Version; bei jeder Version anpassen)
-  const VERSION = '1.4.0';
-  const NEWS = '↑/↓ springen in der Abschnitts- und Gesamtansicht genau eine Norm weiter, ←/→ zum nächsten Abschnitt. Und: Nach Updates erscheint ab jetzt dieser Hinweis.';
+  // Hinweis nach einem Update: bei jeder Version oben einen Eintrag ergänzen.
+  // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
+  const RELEASES = [
+    { v: '1.4.1', neu: [], fix: true },
+    { v: '1.4.0', neu: ['Nach Updates erscheint dieser Hinweis, was neu ist.'] },
+    { v: '1.3.0', neu: ['↑/↓ springen in der Abschnitts- und Gesamtansicht genau eine Norm weiter, ←/→ zum nächsten Abschnitt.'] },
+  ];
+  const VERSION = RELEASES[0].v;
   const CHANGELOG_URL = 'https://github.com/maxoh24/gesetze-im-internet-but-better/blob/main/CHANGELOG.md';
 
   // Gesamtausgabe (alle Normen auf einer Seite): nur ein Knopf zurück in die Einzelansicht
@@ -922,11 +927,19 @@
     }
     return out;
   }
+  // Absatz ohne eigentlichen Text (weggefallene Normen haben oft nur "-")
+  const emptyAbs = n => /^[-–—]?$/.test(n.textContent.replace(/\s+/g, '').replace('*)', ''));
+  // Eintrag des Verzeichnisses in Bezeichnung und Titel teilen: "§§ 3 bis 6 (weggefallen)" → ["§§ 3 bis 6", "(weggefallen)"]
+  function splitEntry(x) {
+    const m = x.match(/^(§§\s*\S+\s+(?:bis|und)\s+\S+|(?:§|Art\.?)\s*\S+(?:\s+§\s*\S+)?)\s*(.*)$/);
+    return m ? [m[1], m[2]] : [x, ''];
+  }
   function normFile(bez) {
     let m;
     if ((m = bez.match(/^Art\.?\s*(\S+)\s+§\s*(\S+)$/))) return 'art_' + m[1] + '__' + m[2] + '.html';
     if ((m = bez.match(/^Art\.?\s*(\S+)$/))) return 'art_' + m[1] + '.html';
     if ((m = bez.match(/^§\s*(\S+)$/))) return '__' + m[1] + '.html';
+    if ((m = bez.match(/^§§\s*(\S+)\s+(bis|und)\s+(\S+)$/))) return '___' + m[1] + '_' + m[2] + '_' + m[3] + '.html';
     return null;
   }
   function defOk(x, slug) {
@@ -1197,7 +1210,7 @@
   function parseNorm(doc, url) {
     const h1 = doc.querySelector('.jnheader h1');
     const body = doc.querySelector('.jnhtml');
-    if (!h1 || !body) return null;
+    if (!h1 || (!body && !h1.querySelector('.jnenbez'))) return null;
     const slug = url.split('/').filter(Boolean).slice(-2)[0];
     let lawName = h1.childNodes[0] ? h1.childNodes[0].textContent.trim() : slug.toUpperCase();
     let lawAbbr = (lawName.match(/\(([^)]+)\)\s*$/) || [])[1];
@@ -1207,8 +1220,8 @@
       url, slug, file: url.split('/').pop(), lawName, lawAbbr,
       bez: ((h1.querySelector('.jnenbez') || {}).textContent || '').trim(),
       tit: ((h1.querySelector('.jnentitel') || {}).textContent || '').trim(),
-      abs: [...body.querySelectorAll(':scope > div > .jurAbsatz')].filter(n => n.textContent.replace(/\s+/g, '').replace('*)', '') !== ''),
-      notes: [...body.querySelectorAll('dl.footnotes dd')].map(dd => dd.cloneNode(true)),
+      abs: body ? [...body.querySelectorAll(':scope > div > .jurAbsatz')].filter(n => !emptyAbs(n)) : [],
+      notes: body ? [...body.querySelectorAll('dl.footnotes dd')].map(dd => dd.cloneNode(true)) : [],
       prev: pick('#blaettern_zurueck a'), next: pick('#blaettern_weiter a')
     };
   }
@@ -1432,7 +1445,7 @@
       v.lawEl.textContent = N.lawName; v.lawEl.title = N.lawName;
       v.lawEl.href = '/' + N.slug + '/index.html';
       if (isMain) document.title = (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '');
-      v.article = el('article', { class: 'gx-art gx-cur-norm', 'data-file': N.file, 'data-bez': N.bez, 'data-law': N.lawAbbr, 'data-title': (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '') },
+      v.article = el('article', { class: 'gx-art gx-cur-norm' + (N.abs.length ? '' : ' gx-gone'), 'data-file': N.file, 'data-bez': N.bez, 'data-law': N.lawAbbr, 'data-title': (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '') },
         normHead(N.bez, N.lawAbbr, N.tit),
         el('div', { class: 'gx-text' }, ...N.abs.map(n => renderAbsatz(n, ctx))));
       if (N.notes.length) v.article.append(notesEl(N.notes));
@@ -1471,7 +1484,7 @@
           node = el(first ? 'a' : 'div', { class: 'gx-g gx-l' + Math.min(stack.length, 3), href: first ? base + first : undefined, title: it.n || it.h, text: it.n ? it.h + ' · ' + it.n : it.h });
         } else {
           // "§ 253" und Titel optisch trennen
-          const parts = it.x.match(/^((?:§|Art\.?)\s*\S+)\s*(.*)$/) || [null, it.x, ''];
+          const parts = [null, ...splitEntry(it.x)];
           node = el('a', { href: base + it.f, class: 'gx-n', title: it.x }, el('span', { class: 'gx-no', text: nbsp(parts[1]) }), parts[2]);
           if (it.f === N.file) { curCrumb = stack.slice(); curIdx = idx; }
         }
@@ -1505,7 +1518,7 @@
       // Beginn des vorigen / nächsten Abschnitts (Pfeile, ←/→)
       v.secTargets = k => {
         const [a0, b0] = groupBounds(d, k);
-        const lab = (j, pre) => { const h = headingBefore(d, j); return pre + ': ' + (h ? h.h + (h.n ? ' · ' + h.n : '') : d[j].x.split(' ').slice(0, 2).join(' ')); };
+        const lab = (j, pre) => { const h = headingBefore(d, j); return pre + ': ' + (h ? h.h + (h.n ? ' · ' + h.n : '') : splitEntry(d[j].x)[0]); };
         let p = -1;
         if (k > a0 && MODE() === 'gesetz') p = a0;
         else { let i = a0 - 1; while (i >= 0 && !d[i].f) i--; if (i >= 0) p = groupBounds(d, i)[0]; }
@@ -1529,7 +1542,7 @@
       }
       if (curIdx < 0) return;
 
-      const short = f => { const x = d.find(i => i.f === f); return x ? x.x.split(' ').slice(0, 2).join(' ') : null; };
+      const short = f => { const x = d.find(i => i.f === f); return x ? splitEntry(x.x)[0] : null; };
       const [ga, gb] = groupBounds(d, curIdx);
       let hIdx = -1; for (let k = ga - 1; k >= 0; k--) if (d[k].h != null) { hIdx = k; break; }
       const grp = hIdx >= 0 ? d[hIdx] : null;
@@ -1582,9 +1595,10 @@
     const slots = files.map(f => {
       if (f === N.file) { boxes.push(null); return null; }
       const entry = d.find(x => x.f === f);
-      const gone = /^\(?weggefallen\)?$|^\(?aufgehoben\)?$/i.test(entry.x.split(' ').slice(2).join(' ').trim());
-      const sec = el('section', { class: 'gx-art gx-sib' + (gone ? ' gx-gone' : ''), 'data-file': f, 'data-bez': entry.x.split(' ').slice(0, 2).join(' '), 'data-law': N.lawAbbr, 'data-title': entry.x.split(' ').slice(0, 2).join(' ') + ' ' + N.lawAbbr + ' – ' + entry.x.split(' ').slice(2).join(' ') },
-        normHead(entry.x.split(' ').slice(0, 2).join(' '), N.lawAbbr, entry.x.split(' ').slice(2).join(' '), base + f),
+      const [eb, et] = splitEntry(entry.x);
+      const gone = /^\(?weggefallen\)?$|^\(?aufgehoben\)?$/i.test(et.trim());
+      const sec = el('section', { class: 'gx-art gx-sib' + (gone ? ' gx-gone' : ''), 'data-file': f, 'data-bez': eb, 'data-law': N.lawAbbr, 'data-title': eb + ' ' + N.lawAbbr + ' – ' + et },
+        normHead(eb, N.lawAbbr, et, base + f),
         gone ? null : el('div', { class: 'gx-text gx-loading', text: '…' }));
       boxes.push(sec);
       return gone ? null : { f, sec };
@@ -1631,7 +1645,7 @@
     }), { root: v.main, rootMargin: '1500px 0px' });
     const fill = sec => {
       const n = sec._n; if (!n) return; sec._n = null;
-      const abs = [...n.querySelectorAll('.jnhtml > div > .jurAbsatz')].filter(x => x.textContent.replace(/\s+/g, '').replace('*)', '') !== '');
+      const abs = [...n.querySelectorAll('.jnhtml > div > .jurAbsatz')].filter(x => !emptyAbs(x));
       const ph = sec.querySelector('.gx-loading');
       if (!abs.length) { sec.classList.add('gx-gone'); if (ph) ph.remove(); return; }
       const ctx = { slug: N.slug, file: sec.dataset.file };
@@ -1914,7 +1928,8 @@
       e.preventDefault();
       h.setPointerCapture(e.pointerId);
       document.body.classList.add('gx-resizing');
-      const move = ev => target.style.setProperty(cssVar, calc(ev) + 'px');
+      let raf = 0, last = null;
+      const move = ev => { last = ev; if (!raf) raf = requestAnimationFrame(() => { raf = 0; target.style.setProperty(cssVar, calc(last) + 'px'); }); };
       const up = () => {
         h.removeEventListener('pointermove', move);
         document.body.classList.remove('gx-resizing');
@@ -1951,9 +1966,20 @@
     store('gx-seen', VERSION);
     // Neuinstallation (noch keine Einstellungen gespeichert): kein Hinweis
     if (!seen && !Object.keys(localStorage).some(k => k.startsWith('gx-') && k !== 'gx-seen')) return;
+    // alle Versionen seit dem letzten gesehenen Hinweis (ohne Angabe: nur die aktuelle)
+    const cmp = (x, y) => { const p = x.split('.').map(Number), q = y.split('.').map(Number); for (let i = 0; i < 3; i++) if ((p[i] || 0) !== (q[i] || 0)) return (p[i] || 0) - (q[i] || 0); return 0; };
+    const rel = seen ? RELEASES.filter(r => cmp(r.v, seen) > 0) : RELEASES.slice(0, 1);
+    if (!rel.length) return;
+    const neu = rel.flatMap(r => r.neu || []);
+    const fix = rel.some(r => r.fix);
     const box = el('div', { class: 'gx-news', role: 'status' },
-      el('div', { class: 'gx-news-h', text: 'Aktualisiert auf ' + VERSION }),
-      el('div', { text: NEWS }),
+      el('div', { class: 'gx-news-h', text: 'Aktualisiert auf ' + VERSION }));
+    if (neu.length) {
+      box.append(el('div', { class: 'gx-news-k', text: 'Neu' }), el('ul', {}, ...neu.slice(0, 5).map(t => el('li', { text: t }))));
+      if (neu.length > 5) box.append(el('div', { text: 'und ' + (neu.length - 5) + ' weitere Neuerungen' }));
+    }
+    if (fix) box.append(el('div', { class: neu.length ? 'gx-news-fix' : '', text: neu.length ? 'Außerdem: Fehlerbehebungen.' : 'Fehlerbehebungen.' }));
+    box.append(
       el('a', { href: CHANGELOG_URL, target: '_blank', rel: 'noopener', text: 'Alle Änderungen' }),
       el('button', { class: 'gx-news-x', type: 'button', 'aria-label': 'Schließen', title: 'Schließen', text: '×', onclick: () => box.remove() }));
     document.body.append(box);
@@ -2099,6 +2125,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-text{font-size:13px;line-height:16.9px;display:flex;flex-direction:column;gap:13px}
 .gx-loading{color:var(--faint)}
 .gx-ghead{text-align:center;margin:18px 0 2px;color:var(--head);font-weight:600;display:flex;flex-direction:column;gap:2px;text-wrap:pretty}.gx-ghead .gx-ghk{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.gx-ghead-sub{margin-top:8px}
+.gx-sib{content-visibility:auto;contain-intrinsic-size:auto 320px}
 .gx-gone{padding-bottom:4px}.gx-gone .gx-nh{margin-bottom:8px;color:var(--faint)}
 .gx-abs{margin:0;text-align:left;text-wrap:pretty}
 .gx-tn{font-size:11px;color:var(--faint)}
@@ -2112,7 +2139,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-flash{background:var(--hlt);box-shadow:0 0 0 3px var(--hlt);border-radius:3px;transition:background .4s,box-shadow .4s}
 dd.gx-flash,div.gx-flash{box-shadow:0 0 0 6px var(--hlt)}
 .gx-news{position:fixed;right:20px;bottom:20px;z-index:60;width:340px;max-width:calc(100vw - 40px);background:var(--box);color:var(--ink);border:1px solid var(--fieldline);border-radius:10px;box-shadow:0 6px 24px var(--shadow);padding:14px 36px 14px 16px;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:6px;text-wrap:pretty}
-.gx-news-h{font-weight:600;color:var(--head)}.gx-news a{color:var(--link);align-self:flex-start}
+.gx-news-h{font-weight:600;color:var(--head)}.gx-news-k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-top:2px}.gx-news ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}.gx-news-fix{color:var(--mute)}.gx-news a{color:var(--link);align-self:flex-start}
 .gx-news-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;background:none;color:var(--mute);font-size:18px;line-height:1;cursor:pointer;border-radius:6px}.gx-news-x:hover{background:var(--hl)}
 .gx-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,8px);background:var(--head);color:var(--page);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:50;max-width:80vw}
 .gx-toast.gx-on{opacity:1;transform:translate(-50%,0)}
