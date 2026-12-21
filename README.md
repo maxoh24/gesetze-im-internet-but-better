@@ -32,7 +32,8 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 | Taste | Wirkung |
 |---|---|
 | `/` | Suchfeld |
-| `←` `→` | vorige / nächste Norm bzw. Gliederungseinheit |
+| `←` `→` | vorige / nächste Norm (Normansicht) bzw. voriger / nächster Abschnitt |
+| `↑` `↓` | vorige / nächste Norm (Abschnitts- und Gesamtansicht) |
 | `↑` `↓` `Enter` | in der Trefferliste der Suche auswählen und öffnen |
 | `Esc` | Suche oder Vorschau schließen |
 

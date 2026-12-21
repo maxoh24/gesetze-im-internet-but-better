@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.2.1
+// @version      1.3.0
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -1375,6 +1375,26 @@
       v.main.scrollTop = Math.max(0, t.getBoundingClientRect().top - v.main.getBoundingClientRect().top + v.main.scrollTop - off);
     };
 
+    // oberste sichtbare Norm im Strom
+    v.topFile = () => {
+      const secs = [...v.stream.querySelectorAll(':scope > [data-file]')];
+      const top = v.main.getBoundingClientRect().top + 90;
+      const s = secs.find(x => x.getBoundingClientRect().bottom > top);
+      return s && s.dataset.file;
+    };
+    // Sprung per Tastatur: innerhalb der Ansicht ohne neuen Verlaufseintrag
+    v.keyJump = url => {
+      const inStream = v.stream.querySelector(':scope > [data-file="' + url.split('/').pop() + '"]');
+      if (!inStream) { v.go(url); return; }
+      if (isMain) history.replaceState(history.state, '', url);
+      v.load(url).then(() => {
+        // im Gesamtmodus die Abschnittsüberschrift über der Norm mit zeigen
+        let h = inStream.previousElementSibling, first = null;
+        while (h && h.classList.contains('gx-ghead')) { first = h; h = h.previousElementSibling; }
+        if (first) v.main.scrollTop += first.getBoundingClientRect().top - v.main.getBoundingClientRect().top - 16;
+      });
+    };
+
     // Norm laden und anzeigen (Hauptansicht: aus der Seite selbst)
     v.load = async (url, doc, force) => {
       const q = v.pendingQ; v.pendingQ = null;
@@ -1392,7 +1412,7 @@
         if (MODE() === 'gesetz' && v.syncToc) v.syncToc(file);
         return;
       }
-      v.syncToc = null;
+      v.syncToc = null; v.stepNorm = null;
       const id = ++v.loadId;
       v.userScrolled = false;
       await lawIndex(); // Gesamtverzeichnis (aus dem Speicher sofort da)
@@ -1474,12 +1494,30 @@
         v.crumb.title = st.map(x => x.h + (x.n ? ' – ' + x.n : '')).join('\n');
         const last = st[st.length - 1];
         v.groupLabel.textContent = last ? [last.h, last.n].filter(Boolean).join(' · ') : N.lawAbbr;
-        let p = k - 1; while (p >= 0 && !d[p].f) p--;
-        let q = k + 1; while (q < d.length && !d[q].f) q++;
-        const sh = j => d[j].x.split(' ').slice(0, 2).join(' ');
-        v.setTargets(p >= 0 ? base + d[p].f : null, q < d.length ? base + d[q].f : null, p >= 0 ? 'Vorherige Norm: ' + sh(p) : null, q < d.length ? 'Nächste Norm: ' + sh(q) : null);
+        v.setTargets(...v.secTargets(k));
       };
       v.syncedFile = null;
+      // Beginn des vorigen / nächsten Abschnitts (Pfeile, ←/→)
+      v.secTargets = k => {
+        const [a0, b0] = groupBounds(d, k);
+        const lab = (j, pre) => { const h = headingBefore(d, j); return pre + ': ' + (h ? h.h + (h.n ? ' · ' + h.n : '') : d[j].x.split(' ').slice(0, 2).join(' ')); };
+        let p = -1;
+        if (k > a0 && MODE() === 'gesetz') p = a0;
+        else { let i = a0 - 1; while (i >= 0 && !d[i].f) i--; if (i >= 0) p = groupBounds(d, i)[0]; }
+        let q = b0 + 1; while (q < d.length && !d[q].f) q++;
+        if (q >= d.length) q = -1;
+        return [p >= 0 ? base + d[p].f : null, q >= 0 ? base + d[q].f : null,
+          p >= 0 ? lab(p, p === a0 ? 'Anfang dieses Abschnitts' : 'Vorheriger Abschnitt') : null, q >= 0 ? lab(q, 'Nächster Abschnitt') : null];
+      };
+      // ↑/↓: genau eine Norm zurück / vor
+      v.stepNorm = dir => {
+        const cur = v.userScrolled ? (v.topFile() || v.article.dataset.file) : v.article.dataset.file;
+        const k = d.findIndex(x => x.f === cur);
+        if (k < 0) return;
+        let j = k + dir; while (j >= 0 && j < d.length && !d[j].f) j += dir;
+        if (j < 0 || j >= d.length) return;
+        v.keyJump(base + d[j].f);
+      };
       if (curCrumb) {
         v.crumb.textContent = [N.lawAbbr, ...curCrumb.map(s => s.h)].join(' › ');
         v.crumb.title = curCrumb.map(s => s.h + (s.n ? ' – ' + s.n : '')).join('\n');
@@ -1515,9 +1553,7 @@
           pIdx >= 0 ? lab(pIdx, 'Vorheriger Abschnitt') : null, nIdx >= 0 ? lab(nIdx, 'Nächster Abschnitt') : null);
         loadGroup(v, d, curIdx, ga, gb, N, id);
       } else if (mode === 'gesetz') {
-        const pl = N.prev && short(N.prev.split('/').pop()), nl = N.next && short(N.next.split('/').pop());
-        v.setTargets(N.prev, N.next, pl ? 'Vorherige Norm: ' + pl : null, nl ? 'Nächste Norm: ' + nl : null);
-        v.groupLabel.textContent = [grp && grp.h, grp && grp.n].filter(Boolean).join(' · ') || N.lawAbbr;
+        v.syncToc(N.file);
         loadWhole(v, N, id);
       } else {
         const pl = N.prev && short(N.prev.split('/').pop()), nl = N.next && short(N.next.split('/').pop());
@@ -1837,8 +1873,9 @@
       const v = activeView || viewA;
       if (e.key === '/' && !typing) { e.preventDefault(); v.input.focus(); v.input.select(); }
       else if (e.key === 'Escape') { document.activeElement.blur && document.activeElement.blur(); closePop(); }
-      else if (!typing && e.key === 'ArrowLeft' && v.prevTarget) v.go(v.prevTarget);
-      else if (!typing && e.key === 'ArrowRight' && v.nextTarget) v.go(v.nextTarget);
+      else if (!typing && e.key === 'ArrowLeft' && v.prevTarget) { e.preventDefault(); MODE() === 'gesetz' ? v.keyJump(v.prevTarget) : v.go(v.prevTarget); }
+      else if (!typing && e.key === 'ArrowRight' && v.nextTarget) { e.preventDefault(); MODE() === 'gesetz' ? v.keyJump(v.nextTarget) : v.go(v.nextTarget); }
+      else if (!typing && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && MODE() !== 'norm' && v.stepNorm) { e.preventDefault(); v.stepNorm(e.key === 'ArrowDown' ? 1 : -1); }
     });
 
     // Rechte Ansicht wiederherstellen, falls sie offen war
