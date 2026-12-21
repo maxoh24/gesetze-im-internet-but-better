@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.3.0
+// @version      1.4.0
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -17,6 +17,11 @@
 
 (function () {
   'use strict';
+
+  // Hinweis nach einem Update (einmal pro Version; bei jeder Version anpassen)
+  const VERSION = '1.4.0';
+  const NEWS = '↑/↓ springen in der Abschnitts- und Gesamtansicht genau eine Norm weiter, ←/→ zum nächsten Abschnitt. Und: Nach Updates erscheint ab jetzt dieser Hinweis.';
+  const CHANGELOG_URL = 'https://github.com/maxoh24/gesetze-im-internet-but-better/blob/main/CHANGELOG.md';
 
   // Gesamtausgabe (alle Normen auf einer Seite): nur ein Knopf zurück in die Einzelansicht
   if (/\/[^/]+\/BJNR[^/]*\.html$/i.test(location.pathname)) {
@@ -1878,6 +1883,8 @@
       else if (!typing && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && MODE() !== 'norm' && v.stepNorm) { e.preventDefault(); v.stepNorm(e.key === 'ArrowDown' ? 1 : -1); }
     });
 
+    showNews();
+
     // Rechte Ansicht wiederherstellen, falls sie offen war
     const savedPane = sessionStorage.getItem('gx-pane');
     if (savedPane != null) { openSplit(savedPane || null, true); activeView = viewA; }
@@ -1936,6 +1943,20 @@
       onclick: () => { store('gx-off', on ? '1' : '0'); location.reload(); }
     }, el('span', { text: 'Neue Ansicht' }), el('span', { class: 'gx-switch-k', 'aria-hidden': 'true' }, el('span')));
     return b;
+  }
+
+  function showNews() {
+    const seen = store('gx-seen');
+    if (seen === VERSION) return;
+    store('gx-seen', VERSION);
+    // Neuinstallation (noch keine Einstellungen gespeichert): kein Hinweis
+    if (!seen && !Object.keys(localStorage).some(k => k.startsWith('gx-') && k !== 'gx-seen')) return;
+    const box = el('div', { class: 'gx-news', role: 'status' },
+      el('div', { class: 'gx-news-h', text: 'Aktualisiert auf ' + VERSION }),
+      el('div', { text: NEWS }),
+      el('a', { href: CHANGELOG_URL, target: '_blank', rel: 'noopener', text: 'Alle Änderungen' }),
+      el('button', { class: 'gx-news-x', type: 'button', 'aria-label': 'Schließen', title: 'Schließen', text: '×', onclick: () => box.remove() }));
+    document.body.append(box);
   }
 
   function store(k, v) {
@@ -2090,6 +2111,9 @@ a.gx-g:hover{text-decoration:underline}
 .gx-cite .gx-art .gx-s:hover,.gx-cite .gx-art .gx-num:hover,.gx-cite .gx-complex dt:hover{color:var(--link)}
 .gx-flash{background:var(--hlt);box-shadow:0 0 0 3px var(--hlt);border-radius:3px;transition:background .4s,box-shadow .4s}
 dd.gx-flash,div.gx-flash{box-shadow:0 0 0 6px var(--hlt)}
+.gx-news{position:fixed;right:20px;bottom:20px;z-index:60;width:340px;max-width:calc(100vw - 40px);background:var(--box);color:var(--ink);border:1px solid var(--fieldline);border-radius:10px;box-shadow:0 6px 24px var(--shadow);padding:14px 36px 14px 16px;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:6px;text-wrap:pretty}
+.gx-news-h{font-weight:600;color:var(--head)}.gx-news a{color:var(--link);align-self:flex-start}
+.gx-news-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;background:none;color:var(--mute);font-size:18px;line-height:1;cursor:pointer;border-radius:6px}.gx-news-x:hover{background:var(--hl)}
 .gx-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,8px);background:var(--head);color:var(--page);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:50;max-width:80vw}
 .gx-toast.gx-on{opacity:1;transform:translate(-50%,0)}
 .gx-hl{background:var(--hlt);box-shadow:0 0 0 2px var(--hlt);border-radius:3px;transition:background .12s}

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.4.0 (21.12.2026)
+- Nach einem Update zeigt das Skript einmalig unten rechts, was neu ist (mit Link hierher). Bei einer Neuinstallation erscheint der Hinweis nicht.
+
 ## 1.3.0 (21.12.2026)
 - `↑` `↓` springen in der Abschnitts- und Gesamtansicht genau eine Norm zurück bzw. vor.
 - `←` `→` und die Pfeile über der Norm springen in der Gesamtansicht zum Beginn des vorigen bzw. nächsten Abschnitts.

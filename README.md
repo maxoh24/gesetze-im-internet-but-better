@@ -5,7 +5,7 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 
 **Es handelt sich weiterhin um die Website gesetze-im-internet.de! Das Skript ändert nur, wie sie im Browser dargestellt wird!**
 
-> **Neu in 1.3.0:** `↑` `↓` springen in der Abschnitts- und Gesamtansicht normweise, `←` `→` abschnittsweise. Alle Änderungen: [CHANGELOG](CHANGELOG.md)
+> **Neu in 1.4.0:** Nach Updates erscheint einmalig ein Hinweis, was neu ist. Seit 1.3.0 springen `↑` `↓` in der Abschnitts- und Gesamtansicht normweise, `←` `→` abschnittsweise. Alle Änderungen: [CHANGELOG](CHANGELOG.md)
 
 ## Features
 
