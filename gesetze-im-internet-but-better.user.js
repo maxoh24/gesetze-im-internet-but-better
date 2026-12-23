@@ -2059,8 +2059,8 @@
   // ---------- Startseite ----------
   const FAV_MAX = 5, RECENT_MAX = 5;
   const AREAS = [
-    ['Zivilrecht', { BGB: 'bgb', EGBGB: 'bgbeg', ZPO: 'zpo', GVG: 'gvg', FamFG: 'famfg', HGB: 'hgb', GmbHG: 'gmbhg', InsO: 'inso', StVG: 'stvg', ProdHaftG: 'prodhaftg_2026' }],
-    ['Strafrecht', { StGB: 'stgb', StPO: 'stpo', GVG: 'gvg', JGG: 'jgg', OWiG: 'owig_1968', BtMG: 'btmg_1981', KCanG: 'kcang', StVG: 'stvg', WaffG: 'waffg_2002', BZRG: 'bzrg' }],
+    ['Zivilrecht', { BGB: 'bgb', ZPO: 'zpo', GVG: 'gvg', HGB: 'hgb', GmbHG: 'gmbhg', InsO: 'inso', StVG: 'stvg', StVO: 'stvo_2013', ProdHaftG: 'prodhaftg_2026' }],
+    ['Strafrecht', { StGB: 'stgb', StPO: 'stpo', JGG: 'jgg', OWiG: 'owig_1968', BtMG: 'btmg_1981', KCanG: 'kcang', BZRG: 'bzrg' }],
     ['Öffentliches Recht', { GG: 'gg', BVerfGG: 'bverfgg', VwGO: 'vwgo', VwVfG: 'vwvfg', VwVG: 'vwvg', VwZG: 'vwzg_2005', BauGB: 'bbaug', BauNVO: 'baunvo', BImSchG: 'bimschg', GewO: 'gewo' }]
   ];
   const FEATURES = [
@@ -2104,6 +2104,7 @@
     viewA = createView(true); // nur das Suchfeld der Ansicht wird gebraucht
     activeView = viewA;
     const form = viewA.input.closest('form');
+    viewA.input.placeholder = 'Paragraph, Gesetz oder Stichwort';
 
     // Gesetz öffnen: erste Norm laut Inhaltsverzeichnis. Die Adresse wird schon beim Zeigen ermittelt,
     // damit auch „in neuem Tab öffnen“ in der neuen Ansicht landet.
@@ -2163,7 +2164,8 @@
     };
     const drawRecent = () => {
       const l = readList('gx-recent');
-      recent.replaceChildren(...(l.length ? l.map(([slug, label]) => lawLink(slug, label)) : [el('span', { class: 'gx-hempty', text: 'Noch kein Gesetz geöffnet' })]));
+      recent.replaceChildren(...(l.length ? [...l.map(([slug, label]) => lawLink(slug, label)),
+        el('button', { type: 'button', class: 'gx-law gx-favadd', text: 'Verlauf löschen', onclick: () => { store('gx-recent', '[]'); drawRecent(); } })] : [el('span', { class: 'gx-hempty', text: 'Noch kein Gesetz geöffnet' })]));
     };
     const row = (name, cell) => el('div', { class: 'gx-hrow' }, el('h2', { text: name }), cell);
     const { themeBtn, syncTheme } = themeButton();
@@ -2173,7 +2175,7 @@
     document.body.replaceChildren(
       el('header', { class: 'gx-head' }, el('div', { class: 'gx-head-l' }), el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true))),
       el('main', { class: 'gx-home' }, el('div', { class: 'gx-hin' },
-        el('h1', { text: 'Gesetze im Internet' }), form,
+        el('h1', {}, 'Gesetze im Internet ', el('span', { text: '(but better)' })), form,
         el('section', { class: 'gx-hrows', 'aria-label': 'Gesetze' }, row('Favoriten', favs), row('Verlauf', recent),
           ...AREAS.map(([name, m]) => row(name, el('div', { class: 'gx-laws' }, ...Object.keys(m).map(k => lawLink(m[k], k)))))),
         el('section', { class: 'gx-hfeat', 'aria-label': 'Funktionen' },
@@ -2181,7 +2183,7 @@
         el('div', { class: 'gx-hkeys' }, ...KEYS.map(([k, t]) => el('span', {}, ...k.split(' ').map(x => el('kbd', { text: x })), t))),
         el('footer', { class: 'gx-hfoot' },
           el('div', {}, foot('aktuell.html', 'Alle Gesetze A–Z'), foot('aktuDienst.html', 'Aktualitätendienst'), foot('hinweise.html', 'Hinweise'), foot('impressum.html', 'Impressum'), foot('datenschutz.html', 'Datenschutz')),
-          el('div', {}, el('span', { text: 'Gesetze im Internet (but better) ' + VERSION }), ext(CHANGELOG_URL, 'Änderungen'), ext(repo, 'GitHub'))))));
+          el('div', {}, el('span', { text: 'Version ' + VERSION }), ext(CHANGELOG_URL, 'Änderungen'), ext(repo, 'GitHub'))))));
     document.body.className = 'gx';
     document.title = 'Gesetze im Internet';
     syncTheme(); drawFavs(); drawRecent();
@@ -2404,7 +2406,7 @@ a.gx-g:hover{text-decoration:underline}
 /* Startseite */
 .gx-home{height:calc(100vh - 52px);overflow-y:auto;padding:0 32px}
 .gx-hin{max-width:960px;margin:0 auto;padding:44px 0 32px;display:flex;flex-direction:column}
-.gx-home h1{margin:0 0 20px;font-size:26px;font-weight:600;letter-spacing:-.01em;color:var(--head);text-align:center}
+.gx-home h1{margin:0 0 20px;font-size:26px;font-weight:600;letter-spacing:-.01em;color:var(--head);text-align:center}.gx-home h1 span{font-weight:400;color:var(--mute)}
 .gx-home .gx-search{max-width:520px;height:44px;margin:0 auto 36px;z-index:5}.gx-home .gx-search input{font-size:15px}
 .gx-home .gx-search .gx-sres{left:0;right:0;width:auto;max-width:none}
 .gx-hrow{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
