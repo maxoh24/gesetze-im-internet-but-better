@@ -1654,8 +1654,8 @@
       const [ga, gb] = groupBounds(d, curIdx);
       let hIdx = -1; for (let k = ga - 1; k >= 0; k--) if (d[k].h != null) { hIdx = k; break; }
       const grp = hIdx >= 0 ? d[hIdx] : null;
-      const sec = N.slug === 'gg' ? 'Art. ' : '§§ ';
-      const range = ga === gb ? short(d[ga].f) : sec + d[ga].x.split(' ')[1] + '–' + d[gb].x.split(' ')[1];
+      const sec = /^Art/.test(d[ga].x) ? 'Art. ' : '§§ ';
+      const range = ga === gb ? short(d[ga].f) : sec + d[ga].x.split(' ')[1] + '–' + splitEntry(d[gb].x)[0].split(/\s+/).pop();
       v.groupLabel.textContent = [grp && grp.h, grp && grp.n, range].filter(Boolean).join(' · ');
 
       // Hervorhebung im Inhaltsverzeichnis: im Abschnittsmodus der Abschnitt, sonst die Norm
