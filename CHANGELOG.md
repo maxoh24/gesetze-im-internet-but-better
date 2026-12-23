@@ -6,6 +6,9 @@
 - Der Stern neben dem Gesetzesnamen speichert ein Gesetz als Favorit; das Haus oben links führt zur Startseite.
 
 **Fehlerbehebungen**
+- EGBGB: Art. 1 bis 223a und weitere Artikel ohne Paragraphen (zB das IPR mit Art. 40) fehlten im Inhaltsverzeichnis, in der Gesamtansicht und in der Suche. Sie funktionieren jetzt wie jede andere Norm. Dasselbe gilt für das EGAO.
+- Die Suche versteht `40 egbgb`, `art 40 egbgb` und `229 § 5 egbgb`.
+- Die Gesamtansicht zeigt keine redaktionellen Fußnoten („(+++ … +++)“) mehr als Normtext.
 - `bpolg` öffnet das neue Bundespolizeigesetz statt des alten.
 
 ## 1.4.1 (21.12.2026)

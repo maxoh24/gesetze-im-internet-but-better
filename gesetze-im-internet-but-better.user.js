@@ -41,6 +41,7 @@
         // erste Norm, die oben im Fenster noch zu sehen ist
         let file = null;
         for (const { n, file: f } of gaNorms(document)) { file = f; if (n.getBoundingClientRect().bottom > 80) break; }
+        try { localStorage.setItem('gx-off', '0'); } catch (e2) { /* ignorieren */ }
         location.href = file || 'index.html';
       });
       document.body.append(b);
@@ -69,8 +70,8 @@
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
         if (k === 'gx-laws' || k === 'gx-laws2') { localStorage.removeItem(k); continue; }
-        if (/^gx-defs[12]:/.test(k)) { localStorage.removeItem(k); continue; }
-        if (!/^gx-(toc|defs3):/.test(k)) continue;
+        if (/^gx-(defs[123]|toc):/.test(k)) { localStorage.removeItem(k); continue; }
+        if (!/^gx-(toc2|defs4):/.test(k)) continue;
         const c = JSON.parse(localStorage.getItem(k) || 'null');
         if (!c || now - c.t > 7 * 864e5) localStorage.removeItem(k);
       }
@@ -79,10 +80,23 @@
 
   function run() {
     setTimeout(tidyStorage, 3000);
+    const lone = !HOME && !document.querySelector('.jnheader') && LONE_RE.test(location.pathname);
+    if (offMode && lone) { // Originalansicht: Stelle in der Gesamtausgabe
+      fetchDoc('/' + lawSlug + '/index.html').then(idx => {
+        const a = [...idx.querySelectorAll('a[href*="#"]')].find(x => normFile(x.textContent.replace(/\s+/g, ' ').trim()) === curFile);
+        if (a) location.replace('/' + lawSlug + '/' + a.getAttribute('href'));
+      }).catch(() => { /* 404 stehen lassen */ });
+      return;
+    }
     if (offMode) {
       // Original behalten, nur den Schalter zurück zur neuen Ansicht einblenden
       hide.textContent = SWITCH_CSS;
       document.body.append(viewSwitch(false));
+      return;
+    }
+    // Artikel ohne eigene Seite direkt aufgerufen oder neu geladen: Der Server meldet 404, der Text kommt aus der Gesamtausgabe
+    if (lone) {
+      loadToc(lawSlug).then(() => fetchDoc(location.pathname)).then(d => build(d)).catch(e => console.error('[GII neu]', e)).then(() => hide.remove());
       return;
     }
     try { if (HOME) buildHome(); else build(); } catch (e) { console.error('[GII neu]', e); }
@@ -148,18 +162,40 @@
     }
     return docCache.get(url);
   }
+  // Artikel ohne eigene Seite (EGBGB Art. 40 usw.): Ihr Text steht nur in der Gesamtausgabe unter der Überschrift "Art 40".
+  // Das Skript behandelt sie als Normen mit der Adresse art_40.html, die es auf dem Server nicht gibt.
+  const LONE_RE = /^\/([^/]+)\/(art_[^_/]+(?:_(?:bis|und)_[^_/]+)?\.html)$/;
+  const loneUrls = new Set(); // laut Inhaltsverzeichnis bekannt: gar nicht erst abrufen
+  async function loneDoc(url) {
+    const [, slug, file] = url.match(LONE_RE);
+    const ga = await loadGA(slug);
+    const hit = ga && gaNorms(ga).find(x => x.file === file && x.n.dataset.gxLone);
+    if (!hit) return null;
+    const doc = document.implementation.createHTMLDocument('');
+    const law = ga.querySelector('.jnnorm h1');
+    const h1 = el('h1', {}, law ? law.textContent.replace(/\s+/g, ' ').trim() : slug.toUpperCase());
+    h1.append(el('br'), ...[...hit.n.querySelectorAll('.jnenbez, .jnentitel')].map(x => x.cloneNode(true)));
+    doc.body.append(el('div', { class: 'jnheader' }, h1), ...[...hit.n.querySelectorAll('.jnhtml')].slice(0, 1).map(x => x.cloneNode(true)));
+    return doc;
+  }
   async function fetchDocRaw(url) {
+    if (loneUrls.has(url)) { const d = await loneDoc(url); if (d) return d; }
     const r = await fetch(url);
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) {
+      const d = r.status === 404 && LONE_RE.test(url) ? await loneDoc(url) : null;
+      if (d) return d;
+      throw new Error(r.status);
+    }
     const buf = await r.arrayBuffer();
     let t = new TextDecoder('iso-8859-1').decode(buf);
     if (/charset=["']?utf-8/i.test(t.slice(0, 2000))) t = new TextDecoder('utf-8').decode(buf);
     return new DOMParser().parseFromString(t, 'text/html');
   }
 
+  const ART_LAWS = new Set(['gg', 'bgbeg', 'stgbeg', 'hgbeg', 'aoeg_1977']); // in Artikel gegliedert
   function normUrl(slug, num, isArt, artNum) {
     if (artNum) return '/' + slug + '/art_' + artNum + '__' + num + '.html'; // z. B. Art. 248 § 13 EGBGB
-    return '/' + slug + '/' + (isArt || slug === 'gg' ? 'art_' : '__') + num + '.html';
+    return '/' + slug + '/' + (isArt || ART_LAWS.has(slug) ? 'art_' : '__') + num + '.html';
   }
   // Manche Artikel (z. B. Art. 246a EGBGB) haben keine eigene Seite, nur ihre Paragraphen
   const resolved = new Map();
@@ -168,7 +204,8 @@
     const m = url.match(/^\/([^/]+)\/art_([^_/]+)\.html$/);
     if (!m) return Promise.resolve(url);
     if (!resolved.has(url)) resolved.set(url, (async () => {
-      if (await head(url)) return url;
+      try { await loadToc(m[1]); } catch (e) { /* ohne Verzeichnis */ }
+      if (loneUrls.has(url) || await head(url)) return url;
       const first = url.replace(/\.html$/, '__1.html');
       if (await head(first)) return first;
       // sonst: Stelle in der Gesamtausgabe laut Inhaltsverzeichnis
@@ -888,7 +925,14 @@
     if (!gaMem.has(slug)) gaMem.set(slug, (async () => {
       const idx = await fetchDoc('/' + slug + '/index.html');
       const ga = gaFile(idx);
-      return ga ? fetchDocRaw('/' + slug + '/' + ga) : null;
+      if (!ga) return null;
+      const doc = await fetchDocRaw('/' + slug + '/' + ga);
+      doc.querySelectorAll('.jnfussnote').forEach(x => x.remove()); // redaktionelle Fußnoten zeigt auch die Einzelansicht nicht
+      loneArts([...doc.querySelectorAll('.jnnorm')]).forEach(({ n, bez, tit }) => {
+        n.dataset.gxLone = '1';
+        n.querySelector('.jnheader').replaceChildren(el('h3', {}, el('span', { class: 'jnenbez', text: bez }), el('span', { class: 'jnentitel', text: tit })));
+      });
+      return doc;
     })().catch(e => { gaMem.delete(slug); throw e; }));
     return gaMem.get(slug);
   }
@@ -897,7 +941,7 @@
     return defMem.get(slug);
   }
   async function loadDefsRaw(slug) {
-    const key = 'gx-defs3:' + slug;
+    const key = 'gx-defs4:' + slug;
     try {
       const c = JSON.parse(localStorage.getItem(key) || 'null');
       if (c && Date.now() - c.t < 7 * 864e5) return c.d;
@@ -909,11 +953,30 @@
   }
   // Normen der Gesamtausgabe mit Adresse der Einzelseite. Artikel mit Paragraphen (EGBGB Art 246a § 1) stehen dort
   // als Überschrift "Art 246a" mit nachfolgenden "§ 1", "§ 2" …
+  // Überschriften "Art 40", auf die keine Paragraphen folgen: Dort steht der Normtext direkt unter der Überschrift
+  function loneArts(norms) {
+    const info = norms.map(n => {
+      const be = n.querySelector('.jnenbez');
+      if (be) return { bez: be.textContent.trim() };
+      const t = [...n.querySelectorAll('h2 span, h3 span')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
+      return { head: /^Art\.?\s*\S+(?:\s+(?:bis|und)\s+\S+)?$/.test(t[0] || '') ? t : null };
+    });
+    return norms.map((n, i) => {
+      if (!info[i].head) return null;
+      let k = i + 1;
+      while (k < info.length && !info[k].bez && !info[k].head) k++;
+      if (k < info.length && /^§/.test(info[k].bez || '')) return null;
+      return { n, bez: info[i].head[0], tit: info[i].head.slice(1).join(' ').trim() };
+    }).filter(Boolean);
+  }
   function gaNorms(root) {
     const out = [];
     let art = null;
-    for (const n of root.querySelectorAll('.jnnorm')) {
+    const norms = [...root.querySelectorAll('.jnnorm')];
+    const lone = new Map(loneArts(norms).map(x => [x.n, x]));
+    for (const n of norms) {
       const be = n.querySelector('.jnenbez');
+      if (lone.has(n)) { const { bez } = lone.get(n); art = null; out.push({ n, bez, file: normFile(bez) }); continue; }
       if (!be) {
         const h = n.querySelector('h2 span, h3 span');
         const m = (h ? h.textContent.replace(/\s+/g, ' ').trim() : '').match(/^Art\.?\s*(\S+)$/);
@@ -932,12 +995,13 @@
   const emptyAbs = n => /^[-–—]?$/.test(n.textContent.replace(/\s+/g, '').replace('*)', ''));
   // Eintrag des Verzeichnisses in Bezeichnung und Titel teilen: "§§ 3 bis 6 (weggefallen)" → ["§§ 3 bis 6", "(weggefallen)"]
   function splitEntry(x) {
-    const m = x.match(/^(§§\s*\S+\s+(?:bis|und)\s+\S+|(?:§|Art\.?)\s*\S+(?:\s+§\s*\S+)?)\s*(.*)$/);
+    const m = x.match(/^((?:§§|Art\.?)\s*\d+[a-z]*\s+(?:bis|und)\s+\d+[a-z]*|(?:§|Art\.?)\s*\S+(?:\s+§\s*\S+)?)\s*(.*)$/);
     return m ? [m[1], m[2]] : [x, ''];
   }
   function normFile(bez) {
     let m;
     if ((m = bez.match(/^Art\.?\s*(\S+)\s+§\s*(\S+)$/))) return 'art_' + m[1] + '__' + m[2] + '.html';
+    if ((m = bez.match(/^Art\.?\s*(\S+)\s+(bis|und)\s+(\S+)$/))) return 'art_' + m[1] + '_' + m[2] + '_' + m[3] + '.html';
     if ((m = bez.match(/^Art\.?\s*(\S+)$/))) return 'art_' + m[1] + '.html';
     if ((m = bez.match(/^§\s*(\S+)$/))) return '__' + m[1] + '.html';
     if ((m = bez.match(/^§§\s*(\S+)\s+(bis|und)\s+(\S+)$/))) return '___' + m[1] + '_' + m[2] + '_' + m[3] + '.html';
@@ -1097,10 +1161,11 @@
     return tocMem.get(slug);
   }
   async function loadTocRaw(slug) {
-    const key = 'gx-toc:' + slug;
+    const key = 'gx-toc2:' + slug;
+    const known = d => { d.forEach(x => { if (x.g) loneUrls.add('/' + slug + '/' + x.f); }); return d; };
     try {
       const c = JSON.parse(localStorage.getItem(key) || 'null');
-      if (c && Date.now() - c.t < 7 * 864e5) return c.d;
+      if (c && Date.now() - c.t < 7 * 864e5) return known(c.d);
     } catch (e) { /* ignorieren */ }
     const doc = await fetchDoc('/' + slug + '/index.html');
     const d = [];
@@ -1113,8 +1178,16 @@
       const href = a && a.getAttribute('href');
       if (href && /^(__|art_)/i.test(href)) d.push({ f: href, x: a.textContent.replace(/\s+/g, ' ').trim() });
     }
+    // "Art 40" ohne nachfolgende Paragraphen ist selbst die Norm
+    d.forEach((x, i) => {
+      if (x.h == null || !/^Art\.?\s*\S+(?:\s+(?:bis|und)\s+\S+)?$/.test(x.h)) return;
+      let k = i + 1;
+      while (k < d.length && d[k].h != null && !/^Art/.test(d[k].h)) k++;
+      if (k < d.length && /^§/.test(d[k].x || '')) return;
+      d[i] = { f: normFile(x.h), x: (x.h + ' ' + x.n).trim(), g: 1 };
+    });
     try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* voll */ }
-    return d;
+    return known(d);
   }
 
   function kindOf(label) {
@@ -1194,17 +1267,19 @@
     // ganzes Gesetz ("sgb 5", "kwg")
     const whole = lawOf(q);
     if (whole && (!LAWIDX || LAWIDX.slugs.has(whole))) return '/' + whole + '/index.html';
-    let num = null;
+    let num = null, sub = null, isArt = false;
     const rest = [];
     for (const p of q.split(' ')) {
-      if (/^(art\.?|artikel)$/i.test(p)) continue;
+      if (/^(art\.?|artikel)$/i.test(p)) { isArt = true; continue; }
       if (/^\d+[a-z]?$/i.test(p) && !num) num = p.toLowerCase();
+      else if (/^\d+[a-z]?$/i.test(p) && !sub && !rest.length) sub = p.toLowerCase();
       else rest.push(p);
     }
     let slug = defSlug;
     if (rest.length) slug = lawOf(rest.join(' ')) || rest[0].toLowerCase();
     if (!slug) return null;
-    return num ? normUrl(slug, num) : '/' + slug + '/index.html';
+    if (sub && (isArt || ART_LAWS.has(slug))) return normUrl(slug, sub, true, num);
+    return num ? normUrl(slug, num, isArt) : '/' + slug + '/index.html';
   }
 
   // ---------- Aufbau ----------
@@ -1496,6 +1571,10 @@
       if (id !== v.loadId) return;
       const mode = MODE();
       const base = '/' + N.slug + '/';
+      if (d.some(x => x.g)) {
+        const l = d.filter(x => x.f), k = l.findIndex(x => x.f === N.file);
+        if (k >= 0) { N.prev = l[k - 1] ? base + l[k - 1].f : null; N.next = l[k + 1] ? base + l[k + 1].f : null; v.setTargets(N.prev, N.next); }
+      }
       const toc = el('div', { class: 'gx-toc' });
       const stack = [];
       const rows = [];
@@ -1751,8 +1830,8 @@
     sessionStorage.removeItem('gx-pane');
   }
 
-  function build() {
-    const N = parseNorm(document, location.pathname);
+  function build(src) {
+    const N = parseNorm(src || document, location.pathname);
     if (!N) return;
 
     // Altes Layout entfernen
@@ -1764,7 +1843,7 @@
     if (paneW >= 420) document.documentElement.style.setProperty('--pane', paneW + 'px');
 
     // Dokument vor dem Umbau sichern (die Hauptansicht liest daraus)
-    const srcDoc = document.cloneNode(true);
+    const srcDoc = src || document.cloneNode(true);
     viewA = createView(true);
     activeView = viewA;
 
