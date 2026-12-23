@@ -92,6 +92,7 @@
       // Original behalten, nur den Schalter zurück zur neuen Ansicht einblenden
       hide.textContent = SWITCH_CSS;
       document.body.append(viewSwitch(false));
+      if (HOME && tourPending()) document.body.append(el('div', { class: 'gx-swhint', text: 'Das ist die alte Ansicht. Hier schaltest du zurück, dann geht das Tutorial weiter.' }));
       return;
     }
     // Artikel ohne eigene Seite direkt aufgerufen oder neu geladen: Der Server meldet 404, der Text kommt aus der Gesamtausgabe
@@ -1383,7 +1384,7 @@
 
     // Kopf über den Normen: Inhaltsverzeichnis · Gesetz (mittig) · Suche – rechts gespiegelt
     v.lawEl = el('a', { class: 'gx-vlaw', href: '#' });
-    v.input = el('input', { 'aria-label': 'Norm springen oder im Gesetz suchen', placeholder: isMain ? '823 bgb, Gesetz oder Stichwort' : '253 zpo, Gesetz oder Stichwort', spellcheck: 'false', autocomplete: 'off' });
+    v.input = el('input', { 'aria-label': 'Norm springen oder im Gesetz suchen', placeholder: 'Paragraph, Gesetz oder Stichwort', spellcheck: 'false', autocomplete: 'off' });
     // Stern: Gesetz als Favorit für die Startseite
     v.star = el('button', { type: 'button', class: 'gx-star', onclick: () => {
       if (!v.N) return;
@@ -1498,7 +1499,7 @@
 
     if (!isMain) {
       v.root.append(grip('gx-pgrip', document.documentElement, '--pane', ev => Math.max(420, Math.min(innerWidth - 420, Math.round(innerWidth - ev.clientX))), 'gx-pane-w'));
-      v.mainWrap.append(el('p', { class: 'gx-phint gx-empty', text: 'Norm eingeben (z. B. „253 zpo“), in einer Vorschau auf „Daneben öffnen“ klicken oder einen Verweis mit ⌥ anklicken.' }));
+      v.mainWrap.append(el('p', { class: 'gx-phint gx-empty', text: 'Norm eingeben (zB „253 zpo“), in einer Vorschau auf „Daneben öffnen“ klicken oder einen Verweis mit ⌥ anklicken.' }));
       // Alle Links in der rechten Ansicht bleiben in der rechten Ansicht
       v.root.addEventListener('click', e => {
         const a = e.target.closest && e.target.closest('a[href]');
@@ -1901,35 +1902,10 @@
     const splitBtn = el('button', { class: 'gx-hbtn gx-splitbtn', type: 'button', 'aria-pressed': 'false', title: 'Zweites Gesetz daneben öffnen', onclick: () => (viewB ? closeSplit() : openSplit(null)) },
       icon('columns'), el('span', { text: 'Parallelansicht' }));
     const { themeBtn, syncTheme } = themeButton();
-    // Optionen (Zahnrad)
-    const rerender = () => [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); });
-    const optItem = (label, key, on, dep) => {
-      const i = el('input', { type: 'checkbox' });
-      i.checked = on;
-      i.addEventListener('change', () => { store(key, i.checked ? '1' : '0'); syncOpts(); rerender(); });
-      return el('label', { class: 'gx-opt' + (dep ? ' gx-opt-sub' : '') }, i, el('span', { text: label }));
-    };
-    const oDefs = optItem('Legaldefinitionen markieren', 'gx-defs', store('gx-defs') === '1');
-    const oBasic = optItem('Auch Grundbegriffe (zB Anspruch, Erbe, Abtretung)', 'gx-defs-basic', store('gx-defs-basic') === '1', true);
-    const syncOpts = () => { const on = oDefs.querySelector('input').checked; oBasic.querySelector('input').disabled = !on; oBasic.classList.toggle('gx-dis', !on); };
-    syncOpts();
-    const oCite = el('label', { class: 'gx-opt' }, (() => {
-      const i = el('input', { type: 'checkbox' });
-      i.checked = store('gx-cite') === '1';
-      i.addEventListener('change', () => { store('gx-cite', i.checked ? '1' : '0'); document.body.classList.toggle('gx-cite', i.checked); });
-      return i;
-    })(), el('span', { text: 'Zitat per Klick auf Nummern kopieren' }));
-    const optPanel = el('div', { class: 'gx-optpanel', role: 'dialog', 'aria-label': 'Optionen' }, oDefs, oBasic, el('hr', { class: 'gx-opthr' }), oCite);
-    optPanel.hidden = true;
-    const optBtn = el('button', { class: 'gx-hbtn gx-optbtn', type: 'button', title: 'Optionen', 'aria-label': 'Optionen', 'aria-expanded': 'false', onclick: e => {
-      e.stopPropagation();
-      optPanel.hidden = !optPanel.hidden;
-      optBtn.setAttribute('aria-expanded', String(!optPanel.hidden));
-    } }, icon('gear'));
-    document.addEventListener('click', e => { if (!optPanel.hidden && !optPanel.contains(e.target)) { optPanel.hidden = true; optBtn.setAttribute('aria-expanded', 'false'); } });
+    const optWrap = optionsButton(() => [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); }));
     const header = el('header', { class: 'gx-head' },
-      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', title: 'Startseite', 'aria-label': 'Startseite' }, icon('home')), seg, splitBtn),
-      el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true), el('div', { class: 'gx-optwrap' }, optBtn, optPanel)));
+      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', title: 'Zur Startseite', 'aria-label': 'Startseite' }, icon('home'), el('span', { text: 'Startseite' })), seg, splitBtn),
+      el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true), optWrap, tourButton('norm')));
 
     document.body.replaceChildren(header, el('div', { class: 'gx-views' }, viewA.root));
     document.body.className = 'gx' + (store('gx-cite') === '1' ? ' gx-cite' : '');
@@ -2039,11 +2015,50 @@
     if (savedPane != null) { openSplit(savedPane || null, true); activeView = viewA; }
   }
 
+  function optionsButton(rerender) {
+    // Optionen (Zahnrad)
+    const optItem = (label, key, on, dep) => {
+      const i = el('input', { type: 'checkbox' });
+      i.checked = on;
+      i.addEventListener('change', () => { store(key, i.checked ? '1' : '0'); syncOpts(); rerender(); });
+      return el('label', { class: 'gx-opt' + (dep ? ' gx-opt-sub' : '') }, i, el('span', { text: label }));
+    };
+    const oDefs = optItem('Legaldefinitionen markieren', 'gx-defs', store('gx-defs') === '1');
+    const oBasic = optItem('Auch Grundbegriffe (zB Anspruch, Erbe, Abtretung)', 'gx-defs-basic', store('gx-defs-basic') === '1', true);
+    const syncOpts = () => { const on = oDefs.querySelector('input').checked; oBasic.querySelector('input').disabled = !on; oBasic.classList.toggle('gx-dis', !on); };
+    syncOpts();
+    const oCite = el('label', { class: 'gx-opt' }, (() => {
+      const i = el('input', { type: 'checkbox' });
+      i.checked = store('gx-cite') === '1';
+      i.addEventListener('change', () => { store('gx-cite', i.checked ? '1' : '0'); document.body.classList.toggle('gx-cite', i.checked); });
+      return i;
+    })(), el('span', { text: 'Zitat per Klick auf Nummern kopieren' }));
+    // Hell/Dunkel: angehakt = wie das System (auch wenn es währenddessen umschaltet), sonst gilt die eigene Wahl
+    const iAuto = el('input', { type: 'checkbox' });
+    iAuto.addEventListener('change', () => { if (iAuto.checked) dropStore('gx-theme'); else store('gx-theme', isDark() ? 'dark' : 'light'); themeChanged(); });
+    const oAuto = el('label', { class: 'gx-opt' }, iAuto, el('span', { text: 'Nachtmodus automatisch (wie System)' }));
+    themeSyncs.push(() => { iAuto.checked = themeAuto(); });
+    iAuto.checked = themeAuto();
+    const optPanel = el('div', { class: 'gx-optpanel', role: 'dialog', 'aria-label': 'Optionen' }, oAuto, el('hr', { class: 'gx-opthr' }), oDefs, oBasic, el('hr', { class: 'gx-opthr' }), oCite);
+    optPanel.hidden = true;
+    const optBtn = el('button', { class: 'gx-hbtn gx-optbtn', type: 'button', title: 'Optionen', 'aria-label': 'Optionen', 'aria-expanded': 'false', onclick: e => {
+      e.stopPropagation();
+      optPanel.hidden = !optPanel.hidden;
+      optBtn.setAttribute('aria-expanded', String(!optPanel.hidden));
+    } }, icon('gear'));
+    document.addEventListener('click', e => { if (!optPanel.hidden && !optPanel.contains(e.target)) { optPanel.hidden = true; optBtn.setAttribute('aria-expanded', 'false'); } });
+    return el('div', { class: 'gx-optwrap' }, optBtn, optPanel);
+  }
+
+  // Ohne eigene Wahl folgt die Seite der Systemeinstellung, auch wenn das System währenddessen umschaltet
+  const themeSyncs = [];
+  const themeAuto = () => { const t = store('gx-theme'); return t !== 'dark' && t !== 'light'; };
+  const themeChanged = () => { applyTheme(); themeSyncs.forEach(f => f()); };
+  const dropStore = k => { try { localStorage.removeItem(k); } catch (e) { /* ignorieren */ } };
   function themeButton() {
     const themeIcon = el('span', { class: 'gx-ticon' });
     const themeLabel = el('span', { class: 'gx-tlabel' });
-    const themeBtn = el('button', { class: 'gx-hbtn', type: 'button', onclick: () => { store('gx-theme', isDark() ? 'light' : 'dark'); applyTheme(); syncTheme(); } },
-      themeIcon, themeLabel);
+    const themeBtn = el('button', { class: 'gx-hbtn gx-themebtn', type: 'button', onclick: () => { store('gx-theme', isDark() ? 'light' : 'dark'); themeChanged(); } }, themeIcon, themeLabel);
     const syncTheme = () => {
       applyTheme();
       const dark = isDark();
@@ -2051,9 +2066,127 @@
       themeLabel.textContent = dark ? 'Hell' : 'Dunkel';
       themeBtn.title = dark ? 'Zum hellen Modus wechseln' : 'Zum dunklen Modus wechseln';
     };
+    themeSyncs.push(syncTheme);
     const mq = matchMedia('(prefers-color-scheme: dark)');
-    if (mq.addEventListener) mq.addEventListener('change', syncTheme);
+    if (mq.addEventListener) mq.addEventListener('change', themeChanged);
     return { themeBtn, syncTheme };
+  }
+
+  // ---------- Tutorial ----------
+  // Dunkelt die Seite ab und lässt nur das gerade erklärte Element hell (und bedienbar)
+  let tour = null;
+  const TOUR_KEY = 'gx-tour';
+  const tourPending = () => { try { const n = parseInt(sessionStorage.getItem(TOUR_KEY), 10); return n > 0 ? n : 0; } catch (e) { return 0; } };
+  const optParts = () => [document.querySelector('.gx-optbtn'), document.querySelector('.gx-optpanel')];
+  const showOpts = on => { const [b, p] = optParts(); p.hidden = !on; b.setAttribute('aria-expanded', String(on)); };
+  const keyRow = (keys, text) => el('div', { class: 'gx-tkey' }, el('span', {}, ...keys.map(k => el('kbd', { text: k }))), el('span', { text }));
+  const TOURS = {
+    home: [
+      { title: 'Willkommen!', text: 'Hier siehst du in vier kurzen Schritten, was es mit dieser Seite auf sich hat.' },
+      { title: 'Keine neue Website', text: 'Du bist weiterhin auf gesetze-im-internet.de, wie du oben in der Adresszeile siehst. Das Skript ändert nur, wie die Website in deinem Browser angezeigt wird.', address: true },
+      { title: 'Zurück zur alten Ansicht', text: 'Mit diesem Schalter wechselst du jederzeit zur alten Ansicht und wieder zurück. Probier es gerne aus, das Tutorial geht danach hier weiter.', at: () => [document.querySelector('.gx-switch')] },
+      { title: 'Hell und dunkel', text: 'Hier schaltest du den Nachtmodus ein und aus. Solange du nichts auswählst, richtet sich die Seite nach deinem System.', at: () => [document.querySelector('.gx-themebtn')] },
+      { title: 'Optionen', text: 'Hier findest du weitere Einstellungen, zB zu Legaldefinitionen und zum Kopieren von Zitaten.', at: optParts, gap: 2, enter: () => showOpts(true), leave: () => showOpts(false) }
+    ],
+    norm: [
+      { title: 'Drei Ansichten', text: '„Norm“ zeigt nur die aufgerufene Norm, „Abschnitt“ alle Normen der Gliederungseinheit und „Gesamtansicht“ das ganze Gesetz untereinander.', at: () => [document.querySelector('.gx-seg')] },
+      { title: 'Parallelansicht', text: 'Öffnet rechts ein zweites Fenster, zB für ein anderes Gesetz. Ein weiterer Klick schließt es wieder.', at: () => [document.querySelector('.gx-splitbtn')] },
+      { title: 'Tastatursteuerung', text: 'Die Pfeiltasten kannst du hier gleich ausprobieren.', at: () => [document.querySelector('.gx-view-a .gx-col')], inside: true, keys: true,
+        extra: () => MODE() === 'norm' ? [keyRow(['←', '→'], 'vorige / nächste Norm'), keyRow(['/'], 'Suche')]
+          : [keyRow(['↑', '↓'], 'vorige / nächste Norm'), keyRow(['←', '→'], 'voriger / nächster Abschnitt'), keyRow(['/'], 'Suche')] }
+    ]
+  };
+  function tourButton(name) {
+    return el('button', { class: 'gx-hbtn gx-helpbtn', type: 'button', title: 'Kurze Einführung', 'aria-label': 'Kurze Einführung', text: '?', onclick: () => startTour(name, 0) });
+  }
+  function startTour(name, from) {
+    if (tour) tour.end();
+    const steps = TOURS[name];
+    const wasAuto = themeAuto();
+    let i = -1, raf = 0;
+    const opener = document.activeElement;
+    // Abdunklung mit Ausschnitten für die hellen Elemente; nur in den Ausschnitten kommen Klicks durch
+    const dim = el('div', { class: 'gx-tdim' });
+    const rings = [0, 1].map(() => el('div', { class: 'gx-tring' }));
+    const back = el('button', { type: 'button', class: 'gx-tback', title: 'Zurück', 'aria-label': 'Zurück', onclick: () => go(i - 1) }, icon('back'));
+    const close = el('button', { type: 'button', class: 'gx-tclose', title: 'Tutorial beenden', 'aria-label': 'Tutorial beenden', onclick: () => end() }, icon('x'));
+    const h = el('h2', { id: 'gx-th' }), p = el('p'), extra = el('div');
+    const dots = el('div', { class: 'gx-tdots', role: 'img' }, ...steps.map(() => el('span')));
+    const next = el('button', { type: 'button', class: 'gx-tnext', onclick: () => (i === steps.length - 1 ? end() : go(i + 1)) });
+    const arrow = el('div', { class: 'gx-tarrow' });
+    arrow.innerHTML = '<svg viewBox="0 0 24 64" aria-hidden="true"><path d="M12 62V4M4 13l8-9 8 9"/></svg>';
+    const box = el('div', { class: 'gx-tbox', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'gx-th' },
+      el('div', { class: 'gx-ttop' }, back, close), h, p, extra, el('div', { class: 'gx-tfoot' }, dots, next));
+    const root = el('div', { class: 'gx-tour' }, dim, ...rings, arrow, box);
+    root.addEventListener('click', e => e.stopPropagation()); // das Optionsmenü bliebe sonst nicht offen
+    const set = (n, l, t, w, hh) => { n.style.left = l + 'px'; n.style.top = t + 'px'; n.style.width = Math.max(0, w) + 'px'; n.style.height = Math.max(0, hh) + 'px'; };
+    const place = () => {
+      raf = requestAnimationFrame(place);
+      const st = steps[i], W = innerWidth, H = innerHeight;
+      const rs = (st.at ? st.at() : []).filter(Boolean).map(x => x.getBoundingClientRect()).filter(r => r.width);
+      const bw = box.offsetWidth, bh = box.offsetHeight;
+      let bl = (W - bw) / 2, bt = Math.max(16, (H - bh) / 2 - 40);
+      const g = st.inside ? 0 : st.gap || 6;
+      const holes = rs.map(r => { const l = Math.max(0, r.left - g), t = Math.max(0, r.top - g); return { l, t, r: Math.min(W, r.right + g), b: Math.min(H, r.bottom + g) }; });
+      const cut = ({ l, t, r, b }) => { const q = 10; return `M${l + q} ${t}H${r - q}Q${r} ${t} ${r} ${t + q}V${b - q}Q${r} ${b} ${r - q} ${b}H${l + q}Q${l} ${b} ${l} ${b - q}V${t + q}Q${l} ${t} ${l + q} ${t}Z`; };
+      const clip = holes.length ? `path(evenodd, "M0 0H${W}V${H}H0Z${holes.map(cut).join('')}")` : 'none';
+      if (dim.dataset.clip !== clip) { dim.dataset.clip = clip; dim.style.clipPath = clip; }
+      rings.forEach((x, k) => { const o = holes[k]; x.hidden = !o; if (o) set(x, o.l, o.t, o.r - o.l, o.b - o.t); });
+      if (holes.length) {
+        const l = Math.min(...holes.map(x => x.l)), r = Math.max(...holes.map(x => x.r)), b = Math.max(...holes.map(x => x.b));
+        if (st.inside) { bl = r - bw - 28; bt = b - bh - 28; } else { bl = Math.min(W - bw - 16, Math.max(16, (l + r) / 2 - bw / 2)); bt = b + 14; }
+      }
+      arrow.hidden = !st.address;
+      if (st.address) {
+        // Die Adresszeile gehört zum Browser und lässt sich nicht hervorheben: Der Pfeil zeigt dorthin.
+        // Safari zeigt die Adresse in der Mitte, die anderen Browser weiter links.
+        const mid = /^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent);
+        const ax = mid ? W / 2 : Math.min(230, W / 3);
+        bt = 84; bl = mid ? ax - bw / 2 : Math.max(16, ax - 70);
+        arrow.style.left = ax - 12 + 'px';
+      }
+      box.style.left = Math.round(bl) + 'px'; box.style.top = Math.round(bt) + 'px';
+    };
+    const go = n => {
+      if (n < 0) return;
+      if (i >= 0 && steps[i].leave) steps[i].leave();
+      i = n;
+      const st = steps[i];
+      if (st.enter) st.enter();
+      h.textContent = st.title; p.textContent = st.text;
+      extra.replaceChildren(...(st.extra ? st.extra() : []));
+      back.style.visibility = i ? 'visible' : 'hidden';
+      [...dots.children].forEach((d, k) => d.classList.toggle('gx-on', k === i));
+      dots.setAttribute('aria-label', 'Schritt ' + (i + 1) + ' von ' + steps.length);
+      next.textContent = i === steps.length - 1 ? 'Alles klar!' : 'Weiter';
+      next.focus({ preventScroll: true });
+    };
+    const keys = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); return; }
+      if (e.metaKey || e.ctrlKey || e.altKey || (steps[i].keys && /^Arrow/.test(e.key))) return;
+      if (e.key === 'Tab') { // Fokus bleibt in der Box und beim hellen Element
+        const f = [back, close, next, ...(steps[i].at && !steps[i].inside ? steps[i].at().filter(Boolean).flatMap(x => [x, ...x.querySelectorAll('button, input')]).filter(x => x.matches('button, input')) : [])]
+          .filter(x => x.style.visibility !== 'hidden' && !x.disabled);
+        const k = f.indexOf(document.activeElement);
+        e.preventDefault(); f[(k + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+      }
+      e.stopPropagation(); // Tastenkürzel der Seite ruhen so lange
+    };
+    const end = () => {
+      if (!tour) return;
+      if (steps[i].leave) steps[i].leave();
+      cancelAnimationFrame(raf); root.remove(); tour = null;
+      window.removeEventListener('keydown', keys, true);
+      // Nachtmodus nur ausprobiert und zurückgestellt: wieder automatisch
+      if (wasAuto && !themeAuto() && isDark() === matchMedia('(prefers-color-scheme: dark)').matches) { dropStore('gx-theme'); themeChanged(); }
+      if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
+    };
+    // Wechsel zur alten Ansicht: beim Zurückkehren mit dem nächsten Schritt weitermachen
+    tour = { end, pause: () => { try { sessionStorage.setItem(TOUR_KEY, String(i + 1)); } catch (e) { /* ignorieren */ } } };
+    closePop();
+    document.body.append(root);
+    window.addEventListener('keydown', keys, true);
+    go(from); place();
   }
 
   // ---------- Startseite ----------
@@ -2064,14 +2197,12 @@
     ['Öffentliches Recht', { GG: 'gg', BVerfGG: 'bverfgg', VwGO: 'vwgo', VwVfG: 'vwvfg', VwVG: 'vwvg', VwZG: 'vwzg_2005', BauGB: 'bbaug', BauNVO: 'baunvo', BImSchG: 'bimschg', GewO: 'gewo' }]
   ];
   const FEATURES = [
-    ['Suche', 'Norm (823 bgb), Gesetz (kwg) oder Stichwort im Gesetz, auch wortlautgenau mit Anführungszeichen.'],
-    ['Verweise mit Vorschau', 'Beim Hovern erscheint die Norm, auf die verwiesen wird, absatzgenau.'],
-    ['Interne Verweise', 'Verweist eine Norm auf sich selbst, wird die Stelle markiert. Ein Klick springt hin, der Pfeil daneben zurück.'],
+    ['Bessere Verweise', 'Andere Normen sind verlinkt. Verweist eine Norm auf sich selbst, wird die gemeinte Stelle hervorgehoben. Legaldefinitionen lassen sich in den Optionen zuschalten.'],
+    ['Vorschau', 'Beim Hovern über einen Verweis erscheint die Norm, auf die verwiesen wird, absatzgenau.'],
     ['Drei Ansichten', 'Einzelne Norm, ganzer Abschnitt oder das gesamte Gesetz untereinander.'],
-    ['Parallelansicht', 'Zwei Gesetze nebeneinander. Mit ⌥-Klick (Alt) öffnet sich ein Verweis direkt daneben.'],
-    ['Optionen', 'Über das Zahnrad: Legaldefinitionen verlinken und Zitate per Klick kopieren.']
+    ['Parallelansicht', 'Zwei Gesetze oder zwei Stellen desselben Gesetzes nebeneinander.'],
+    ['Weiteres', 'Nachtmodus, Suche nach Normen, Gesetzen und Stichwörtern, Tastatursteuerung, Wechsel zur alten Ansicht uvm.']
   ];
-  const KEYS = [['/', 'Suche'], ['↑ ↓', 'Norm zurück / vor'], ['← →', 'Abschnitt zurück / vor']];
 
   // Listen als [[Adresse, Kürzel], …]
   function readList(k) {
@@ -2104,7 +2235,6 @@
     viewA = createView(true); // nur das Suchfeld der Ansicht wird gebraucht
     activeView = viewA;
     const form = viewA.input.closest('form');
-    viewA.input.placeholder = 'Paragraph, Gesetz oder Stichwort';
 
     // Gesetz öffnen: erste Norm laut Inhaltsverzeichnis. Die Adresse wird schon beim Zeigen ermittelt,
     // damit auch „in neuem Tab öffnen“ in der neuen Ansicht landet.
@@ -2167,22 +2297,22 @@
       recent.replaceChildren(...(l.length ? [...l.map(([slug, label]) => lawLink(slug, label)),
         el('button', { type: 'button', class: 'gx-law gx-favadd', text: 'Verlauf löschen', onclick: () => { store('gx-recent', '[]'); drawRecent(); } })] : [el('span', { class: 'gx-hempty', text: 'Noch kein Gesetz geöffnet' })]));
     };
-    const row = (name, cell) => el('div', { class: 'gx-hrow' }, el('h2', { text: name }), cell);
+    const row = (name, cell) => el('div', { class: 'gx-hrow' }, el('h3', { text: name }), cell);
     const { themeBtn, syncTheme } = themeButton();
     const foot = (href, text) => el('a', { href, text });
     const ext = (href, text) => el('a', { href, text, target: '_blank', rel: 'noopener' });
     const repo = CHANGELOG_URL.split('/blob/')[0];
     document.body.replaceChildren(
-      el('header', { class: 'gx-head' }, el('div', { class: 'gx-head-l' }), el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true))),
+      el('header', { class: 'gx-head' }, el('div', { class: 'gx-head-l' }), el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true), optionsButton(() => {}), tourButton('home'))),
       el('main', { class: 'gx-home' }, el('div', { class: 'gx-hin' },
         el('h1', {}, 'Gesetze im Internet ', el('span', { text: '(but better)' })), form,
-        el('section', { class: 'gx-hrows', 'aria-label': 'Gesetze' }, row('Favoriten', favs), row('Verlauf', recent),
+        el('section', { class: 'gx-hrows', 'aria-label': 'Eigene Gesetze' }, row('Favoriten', favs), row('Verlauf', recent)),
+        el('section', { class: 'gx-hrows' }, el('h2', { text: 'Wichtige Gesetze für Studium und Referendariat' }),
           ...AREAS.map(([name, m]) => row(name, el('div', { class: 'gx-laws' }, ...Object.keys(m).map(k => lawLink(m[k], k)))))),
-        el('section', { class: 'gx-hfeat', 'aria-label': 'Funktionen' },
-          ...FEATURES.map(([t, x]) => el('div', {}, el('h3', { text: t }), el('p', { text: x })))),
-        el('div', { class: 'gx-hkeys' }, ...KEYS.map(([k, t]) => el('span', {}, ...k.split(' ').map(x => el('kbd', { text: x })), t))),
+        el('section', { class: 'gx-hrows gx-hfeat' }, el('h2', { text: 'Features' }),
+          ...FEATURES.map(([t, x]) => row(t, el('p', { text: x })))),
         el('footer', { class: 'gx-hfoot' },
-          el('div', {}, foot('aktuell.html', 'Alle Gesetze A–Z'), foot('aktuDienst.html', 'Aktualitätendienst'), foot('hinweise.html', 'Hinweise'), foot('impressum.html', 'Impressum'), foot('datenschutz.html', 'Datenschutz')),
+          el('div', {}, el('span', { text: 'Seiten in der alten Ansicht:' }), foot('aktuell.html', 'Alle Gesetze A–Z'), foot('aktuDienst.html', 'Aktualitätendienst'), foot('hinweise.html', 'Hinweise'), foot('impressum.html', 'Impressum'), foot('datenschutz.html', 'Datenschutz')),
           el('div', {}, el('span', { text: 'Version ' + VERSION }), ext(CHANGELOG_URL, 'Änderungen'), ext(repo, 'GitHub'))))));
     document.body.className = 'gx';
     document.title = 'Gesetze im Internet';
@@ -2193,7 +2323,8 @@
       if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
       if (e.key === '/') { e.preventDefault(); viewA.input.focus(); }
     });
-    showNews();
+    const cont = tourPending();
+    if (cont && cont < TOURS.home.length) { sessionStorage.removeItem(TOUR_KEY); startTour('home', cont); } else showNews();
   }
 
   // Hell / Dunkel: ohne eigene Wahl folgt die Seite der Systemeinstellung
@@ -2247,7 +2378,7 @@
     const b = el('button', {
       type: 'button', role: 'switch', 'aria-checked': String(on), class: 'gx-switch',
       title: on ? 'Zur Originalansicht von Gesetze im Internet wechseln' : 'Zur neuen Ansicht wechseln',
-      onclick: () => { store('gx-off', on ? '1' : '0'); location.reload(); }
+      onclick: () => { if (on && tour) tour.pause(); store('gx-off', on ? '1' : '0'); location.reload(); }
     }, el('span', { text: 'Neue Ansicht' }), el('span', { class: 'gx-switch-k', 'aria-hidden': 'true' }, el('span')));
     return b;
   }
@@ -2287,6 +2418,7 @@
   function icon(name) {
     const paths = {
       star: '<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
+      back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
       home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/>',
       search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
       left: '<path d="M15 6l-6 6 6 6"/>',
@@ -2313,6 +2445,8 @@
 .gx-switch-k span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:8px;background:#fff;display:block;transition:left .15s}
 .gx-switch[aria-checked="true"] .gx-switch-k{background:#1e3a8a}
 .gx-switch[aria-checked="true"] .gx-switch-k span{left:16px}
+.gx-swhint{position:fixed;right:16px;top:66px;z-index:40;width:230px;box-sizing:border-box;padding:12px 14px;border-radius:10px;background:#1e3a8a;color:#fff;font:500 13px/1.45 Inter,system-ui,-apple-system,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.gx-swhint::before{content:'';position:absolute;right:30px;top:-6px;width:12px;height:12px;background:inherit;transform:rotate(45deg)}
 `;
 
   const CSS = SWITCH_CSS + `
@@ -2402,7 +2536,22 @@ a.gx-g:hover{text-decoration:underline}
 .gx-cmid{min-width:0;display:flex;align-items:center;justify-content:center;gap:4px}
 .gx-star{width:30px;height:30px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--faint);cursor:pointer;padding:0}
 .gx-star:hover{background:var(--field);color:var(--head)}.gx-star.gx-on{color:var(--link)}.gx-star.gx-on svg{fill:currentColor}.gx-star svg{width:16px;height:16px}
-.gx-homebtn{padding:0 9px;color:var(--mute)!important}.gx-homebtn:hover{color:var(--head)!important}
+.gx-homebtn{color:var(--mute)!important}.gx-homebtn:hover{color:var(--head)!important}
+.gx-helpbtn{padding:0;width:34px;justify-content:center;font-size:15px;font-weight:600}
+/* Tutorial */
+.gx-tour{position:fixed;inset:0;z-index:100;pointer-events:none}
+.gx-tdim{position:fixed;inset:0;background:rgba(0,0,0,.62);pointer-events:auto}
+.gx-tring{position:fixed;border-radius:10px;box-shadow:0 0 0 2px var(--link)}
+.gx-tbox{position:fixed;width:340px;max-width:calc(100vw - 32px);pointer-events:auto;background:var(--page);color:var(--ink);border:1px solid var(--fieldline);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.35);padding:10px 18px 16px;font-size:14px;line-height:1.55}
+.gx-ttop{display:flex;justify-content:space-between;margin:0 -8px 2px}
+.gx-tback,.gx-tclose{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--mute);cursor:pointer;padding:0}.gx-tback:hover,.gx-tclose:hover{background:var(--field);color:var(--head)}
+.gx-tbox h2{margin:0 0 4px;font-size:16px;font-weight:600;color:var(--head)}.gx-tbox p{margin:0;text-wrap:pretty}
+.gx-tfoot{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+.gx-tdots{display:flex;gap:7px}.gx-tdots span{width:8px;height:8px;border-radius:4px;background:var(--fieldline)}.gx-tdots .gx-on{background:var(--link)}
+.gx-tnext{height:34px;padding:0 16px;border:0;border-radius:8px;background:var(--link);color:var(--page);font:600 13px Inter,system-ui,sans-serif;cursor:pointer}.gx-tnext:hover{filter:brightness(1.1)}
+.gx-tnext:focus-visible,.gx-tback:focus-visible,.gx-tclose:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.gx-tarrow{position:fixed;top:10px;width:24px;height:64px}.gx-tarrow[hidden],.gx-tring[hidden]{display:none}.gx-tour .gx-tarrow svg{width:24px;height:64px;stroke:#fff;stroke-width:3}
+.gx-tkey{display:flex;align-items:center;gap:12px;margin-top:8px;font-size:13px}.gx-tkey span:first-child{display:flex;gap:4px;width:60px}.gx-tkey kbd{font:12px Inter,system-ui,sans-serif;border:1px solid var(--fieldline);border-radius:4px;padding:3px 8px;background:var(--field)}
 /* Startseite */
 .gx-home{height:calc(100vh - 52px);overflow-y:auto;padding:0 32px}
 .gx-hin{max-width:960px;margin:0 auto;padding:44px 0 32px;display:flex;flex-direction:column}
@@ -2411,7 +2560,8 @@ a.gx-g:hover{text-decoration:underline}
 .gx-home .gx-search .gx-sres{left:0;right:0;width:auto;max-width:none}
 .gx-hrow{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
 .gx-hrow:last-child{border-bottom:1px solid var(--line)}
-.gx-hrow h2{margin:0;font-size:13px;font-weight:500;color:var(--mute)}
+.gx-hrows+.gx-hrows{margin-top:44px}.gx-hrows>h2{margin:0 0 12px;font-size:16px;font-weight:600;color:var(--head)}
+.gx-hrow h3{margin:0;font-size:13px;font-weight:500;color:var(--mute)}
 .gx-laws{display:flex;flex-wrap:wrap;gap:8px;min-height:32px;align-items:center}
 .gx-law{display:inline-flex;align-items:center;height:32px;padding:0 11px;border:1px solid var(--boxline);border-radius:6px;background:var(--box);color:var(--head)!important;font:500 13px Inter,system-ui,sans-serif;white-space:nowrap}
 .gx-law:hover{border-color:var(--ul);color:var(--link)!important}
@@ -2421,14 +2571,11 @@ a.gx-g:hover{text-decoration:underline}
 .gx-favpick{position:relative}.gx-favpick input{height:32px;width:180px;padding:0 10px;border:1px solid var(--ul);border-radius:6px;background:var(--field);color:var(--head);font:13px Inter,system-ui,sans-serif;outline:none}
 .gx-favpick .gx-sres{width:420px}
 .gx-hempty{font-size:13px;color:var(--faint)}
-.gx-hfeat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;margin-top:36px}
-.gx-hfeat h3{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--head)}
-.gx-hfeat p{margin:0;font-size:13px;line-height:1.5;color:var(--mute);text-wrap:pretty}
-.gx-hkeys{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:28px;font-size:13px;color:var(--mute)}
-.gx-hkeys span{display:inline-flex;align-items:center;gap:4px}.gx-hkeys kbd{font:12px Inter,system-ui,sans-serif;border:1px solid var(--fieldline);border-radius:4px;padding:2px 7px;background:var(--field);color:var(--ink)}.gx-hkeys kbd:last-of-type{margin-right:5px}
+.gx-hfeat .gx-hrow{align-items:baseline;padding:10px 0}.gx-hfeat h3{color:var(--head)!important}
+.gx-hfeat p{margin:0;font-size:13px;line-height:1.55;color:var(--mute);text-wrap:pretty}
 .gx-hfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:40px;font-size:12px;color:var(--faint)}
 .gx-hfoot div{display:flex;flex-wrap:wrap;gap:6px 16px}.gx-hfoot a{color:var(--mute)}.gx-hfoot a:hover{text-decoration:underline}
-@media (max-width:800px){.gx-hfeat{grid-template-columns:repeat(2,minmax(0,1fr))}.gx-hrow{grid-template-columns:1fr;gap:8px}}
+@media (max-width:800px){.gx-hrow{grid-template-columns:1fr;gap:8px}}
 .gx-pbtn{width:36px;height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--mute);cursor:pointer}
 .gx-pbtn:hover{background:var(--field);color:var(--head)}
 .gx-gbar{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 16px 4px;flex-shrink:0;min-height:48px}

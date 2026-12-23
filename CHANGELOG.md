@@ -2,8 +2,10 @@
 
 ## Noch nicht veröffentlicht
 **Neu**
-- Startseite: Suche, bis zu 5 Favoriten, die 5 zuletzt geöffneten Gesetze, die wichtigsten Ausbildungsgesetze nach Rechtsgebiet und ein Überblick über die Funktionen.
-- Der Stern neben dem Gesetzesnamen speichert ein Gesetz als Favorit; das Haus oben links führt zur Startseite.
+- Startseite: Suche, bis zu 5 Favoriten, die 5 zuletzt geöffneten Gesetze, wichtige Gesetze für Studium und Referendariat und ein Überblick über die Features.
+- Der Stern neben dem Gesetzesnamen speichert ein Gesetz als Favorit; „Startseite“ oben links führt zurück.
+- Kurze Einführung: Das „?“ oben rechts erklärt auf der Startseite und in der Normansicht Schritt für Schritt die wichtigsten Funktionen.
+- Nachtmodus: In den Optionen lässt sich einstellen, ob er automatisch dem System folgt.
 
 **Fehlerbehebungen**
 - EGBGB: Art. 1 bis 223a und weitere Artikel ohne Paragraphen (zB das IPR mit Art. 40) fehlten im Inhaltsverzeichnis, in der Gesamtansicht und in der Suche. Sie funktionieren jetzt wie jede andere Norm. Dasselbe gilt für das EGAO.
