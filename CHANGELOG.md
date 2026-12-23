@@ -1,5 +1,13 @@
 # Änderungen
 
+## Noch nicht veröffentlicht
+**Neu**
+- Startseite: Suche, bis zu 5 Favoriten, die 5 zuletzt geöffneten Gesetze, die wichtigsten Ausbildungsgesetze nach Rechtsgebiet und ein Überblick über die Funktionen.
+- Der Stern neben dem Gesetzesnamen speichert ein Gesetz als Favorit; das Haus oben links führt zur Startseite.
+
+**Fehlerbehebungen**
+- `bpolg` öffnet das neue Bundespolizeigesetz statt des alten.
+
 ## 1.4.1 (21.12.2026)
 **Fehlerbehebungen**
 - Weggefallene Normbereiche (zB §§ 3 bis 6 BGB) fehlten in Abschnitts- und Gesamtansicht und ließen sich nicht öffnen. Sie erscheinen jetzt ausgegraut wie einzelne weggefallene Normen.

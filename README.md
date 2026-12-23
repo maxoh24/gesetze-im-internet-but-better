@@ -10,6 +10,7 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 ## Features
 
 #### Bessere Darstellung
+- **Startseite.** Mit Suche, Favoriten (Stern neben dem Gesetzesnamen), Verlauf und den wichtigsten Gesetzen im Zivilrecht, Strafrecht und Öffentlichen Recht.
 - Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus, Norm-, Abschnitts- und Gesamtansicht, usw. 
 
 #### Bessere Funktionalität

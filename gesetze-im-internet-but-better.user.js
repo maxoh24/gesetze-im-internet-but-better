@@ -49,8 +49,9 @@
     return;
   }
 
-  // Nur Einzelnormen umbauen (__326.html, art_1.html usw.)
-  if (!/\/[^/]+\/(?:__|art_)[^/]+\.html$/i.test(location.pathname)) return;
+  // Umgebaut werden Einzelnormen (__326.html, art_1.html usw.) und die Startseite
+  const HOME = /^\/(?:index\.html)?$/i.test(location.pathname);
+  if (!HOME && !/\/[^/]+\/(?:__|art_)[^/]+\.html$/i.test(location.pathname)) return;
 
   let offMode = false;
   try { offMode = localStorage.getItem('gx-off') === '1'; } catch (e) { /* ignorieren */ }
@@ -84,7 +85,7 @@
       document.body.append(viewSwitch(false));
       return;
     }
-    try { build(); } catch (e) { console.error('[GII neu]', e); }
+    try { if (HOME) buildHome(); else build(); } catch (e) { console.error('[GII neu]', e); }
     hide.remove();
   }
 
@@ -264,7 +265,7 @@
     Wertpapierhandelsgesetz: 'wphg', Kreislaufwirtschaftsgesetz: 'krwg', Produkthaftungsgesetz: 'prodhaftg_2026',
     Bundesdatenschutzgesetz: 'bdsg_2018', Telekommunikationsgesetz: 'tkg_2021', 
     Urheberrechtsgesetz: 'urhg', Markengesetz: 'markeng', Patentgesetz: 'patg', Asylgesetz: 'asylvfg_1992', Aufenthaltsgesetz: 'aufenthg_2004',
-    Staatsangehörigkeitsgesetz: 'stag', Bundespolizeigesetz: 'bgsg', Beurkundungsgesetz: 'beurkg', 'Teilzeit- und Befristungsgesetz': 'tzbfg',
+    Staatsangehörigkeitsgesetz: 'stag', Bundespolizeigesetz: 'bpolg', Beurkundungsgesetz: 'beurkg', 'Teilzeit- und Befristungsgesetz': 'tzbfg',
     Bundesurlaubsgesetz: 'burlg', Entgeltfortzahlungsgesetz: 'entgfg', Kündigungsschutzgesetz: 'kschg', Betriebsverfassungsgesetz: 'betrvg',
     Mutterschutzgesetz: 'muschg_2018', Arbeitszeitgesetz: 'arbzg', Baugesetzbuch: 'bbaug', Umsatzsteuergesetz: 'ustg_1980',
     Körperschaftsteuergesetz: 'kstg_1977', Gewerbesteuergesetz: 'gewstg', Erbbaurechtsgesetz: 'erbbauv', Heizkostenverordnung: 'heizkostenv'
@@ -288,7 +289,7 @@
     return null;
   }
   // Ausnahmen, bei denen Abkürzung und Adresse auseinanderfallen
-  const ABBR_X = { BauGB: 'bbaug', UStG: 'ustg_1980', KStG: 'kstg_1977', BeurkG: 'beurkg', GewStG: 'gewstg', BRAO: 'brao', BNotO: 'bnoto', PartGG: 'partgg', UrhG: 'urhg', MarkenG: 'markeng', PatG: 'patg', AsylG: 'asylvfg_1992', AufenthG: 'aufenthg_2004', IRG: 'irg', BKAG: 'bkag_2018', BPolG: 'bgsg', VersAusglG: 'versausglg', BEEG: 'beeg', TzBfG: 'tzbfg', EntgFG: 'entgfg', BUrlG: 'burlg', MuSchG: 'muschg_2018', ArbZG: 'arbzg', KWG: 'kredwg', KrWG: 'krwg', NachwG: 'nachwg', ErbbauRG: 'erbbauv', WoFlV: 'woflv', BetrKV: 'betrkv', HeizkostenV: 'heizkostenv' };
+  const ABBR_X = { BauGB: 'bbaug', UStG: 'ustg_1980', KStG: 'kstg_1977', BeurkG: 'beurkg', GewStG: 'gewstg', BRAO: 'brao', BNotO: 'bnoto', PartGG: 'partgg', UrhG: 'urhg', MarkenG: 'markeng', PatG: 'patg', AsylG: 'asylvfg_1992', AufenthG: 'aufenthg_2004', IRG: 'irg', BKAG: 'bkag_2018', BPolG: 'bpolg', VersAusglG: 'versausglg', BEEG: 'beeg', TzBfG: 'tzbfg', EntgFG: 'entgfg', BUrlG: 'burlg', MuSchG: 'muschg_2018', ArbZG: 'arbzg', KWG: 'kredwg', KrWG: 'krwg', NachwG: 'nachwg', ErbbauRG: 'erbbauv', WoFlV: 'woflv', BetrKV: 'betrkv', HeizkostenV: 'heizkostenv' };
   // Gesetz zu einem eingetippten Kürzel, ohne Groß-/Kleinschreibung: "kwg", "BGB", "sgb_5"
   function slugForAbbr(w) {
     const wl = w.toLowerCase();
@@ -1181,7 +1182,7 @@
   const NORM_RE = /^\/[^/]+\/(?:__|art_)[^/]+\.html$/i;
   function navMain(url, fromHistory) {
     return resolveUrl(url).then(u => {
-      if (u.includes('#') || !NORM_RE.test(u)) { location.href = u; return; }
+      if (HOME || u.includes('#') || !NORM_RE.test(u)) { location.href = u; return; }
       if (!fromHistory && u !== location.pathname) history.pushState({ gx: 1 }, '', u);
       viewA.load(u);
     });
@@ -1202,6 +1203,7 @@
     }
     let slug = defSlug;
     if (rest.length) slug = lawOf(rest.join(' ')) || rest[0].toLowerCase();
+    if (!slug) return null;
     return num ? normUrl(slug, num) : '/' + slug + '/index.html';
   }
 
@@ -1268,6 +1270,22 @@
     // Kopf über den Normen: Inhaltsverzeichnis · Gesetz (mittig) · Suche – rechts gespiegelt
     v.lawEl = el('a', { class: 'gx-vlaw', href: '#' });
     v.input = el('input', { 'aria-label': 'Norm springen oder im Gesetz suchen', placeholder: isMain ? '823 bgb, Gesetz oder Stichwort' : '253 zpo, Gesetz oder Stichwort', spellcheck: 'false', autocomplete: 'off' });
+    // Stern: Gesetz als Favorit für die Startseite
+    v.star = el('button', { type: 'button', class: 'gx-star', onclick: () => {
+      if (!v.N) return;
+      const on = isFav(v.N.slug);
+      if (!on && !addFav(v.N.slug, lawLabel(v.N.slug, v.N.lawAbbr))) { toast('Es sind schon ' + FAV_MAX + ' Favoriten gespeichert.'); return; }
+      if (on) removeFav(v.N.slug);
+      toast(lawLabel(v.N.slug, v.N.lawAbbr) + (on ? ' aus den Favoriten entfernt' : ' steht jetzt bei den Favoriten'));
+      [viewA, viewB].forEach(x => x && x.syncStar());
+    } }, icon('star'));
+    v.syncStar = () => {
+      const on = !!v.N && isFav(v.N.slug);
+      v.star.classList.toggle('gx-on', on);
+      v.star.setAttribute('aria-pressed', String(on));
+      v.star.title = on ? 'Aus den Favoriten entfernen' : 'Zu den Favoriten der Startseite hinzufügen';
+      v.star.setAttribute('aria-label', v.star.title);
+    };
     // Trefferliste unter dem Suchfeld
     v.sres = el('div', { class: 'gx-sres' + (isMain ? ' gx-sres-r' : ''), role: 'listbox' });
     v.sres.hidden = true;
@@ -1303,6 +1321,15 @@
       });
       const { terms, slug } = parseQuery(val, v.N ? v.N.slug : lawSlug);
       const id = ++sId;
+      if (!slug) { // Startseite: Stichwort ohne Gesetz
+        if (document.activeElement !== v.input) return;
+        sTerms = []; sItems = lawItems; sActive = -1;
+        sItems.forEach((a, k) => { a.addEventListener('mousedown', e => { e.preventDefault(); sOpen(a); }); a.addEventListener('mousemove', () => sSet(k)); });
+        v.sres.replaceChildren(...(lawItems.length ? [el('div', { class: 'gx-shead', text: lawItems.length === 1 ? 'Gesetz' : 'Gesetze' }), ...lawItems] : []),
+          ...(exact ? [] : [el('div', { class: 'gx-shead' + (lawItems.length ? ' gx-shead2' : ''), text: 'Im Gesetz suchen: Kürzel anhängen, zB „' + val.replace(/"/g, '') + ' bgb“' })]));
+        v.sres.hidden = false;
+        return;
+      }
       let hits = [];
       if (!exact && terms.length && val.replace(/"/g, '').length >= 3) {
         if (!ftMem.has(slug)) { v.sres.replaceChildren(el('div', { class: 'gx-shead', text: 'Gesetz wird geladen …' })); v.sres.hidden = false; }
@@ -1338,7 +1365,7 @@
       if (!/\d/.test(v.input.value)) { if (!v.sres.hidden && sItems.length) sOpen(sItems[Math.max(0, sActive)]); else runSearch(); return; }
       // "823 bgb" springt; eine Zahl allein bleibt im Gesetz der Ansicht
       const u = jumpUrl(v.input.value, v.N ? v.N.slug : lawSlug);
-      if (!u) return;
+      if (!u) { if (HOME) toast('Bitte das Gesetz ergänzen, zB „' + v.input.value.trim() + ' bgb“'); return; }
       if (isMain) { if (NORM_RE.test(u)) { navMain(u); v.input.value = ''; v.input.blur(); } else location.href = u; }
       else if (!/index\.html$/.test(u)) { v.load(u); v.input.value = ''; v.input.blur(); }
     } }, icon('search'), v.input, isMain ? el('kbd', { text: '/' }) : null, v.sres);
@@ -1346,7 +1373,7 @@
     const side = (cls, ...k) => el('div', { class: 'gx-cside ' + cls }, ...k);
     v.cbar = el('div', { class: 'gx-cbar' },
       isMain ? side('gx-cl', tocBtn) : side('gx-cl', form),
-      el('div', { class: 'gx-cmid' }, v.lawEl),
+      el('div', { class: 'gx-cmid' }, v.lawEl, v.star),
       isMain ? side('gx-cr', form) : side('gx-cr', tocBtn, el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Rechte Ansicht schließen', title: 'Schließen', onclick: closeSplit }, icon('x'))));
     // Darunter: Abschnitt mit Pfeilen
     v.prevArrow = el('a', { class: 'gx-gnav gx-off', href: '#' }, icon('left'));
@@ -1444,6 +1471,8 @@
       const ctx = { slug: N.slug, file: N.file };
       v.lawEl.textContent = N.lawName; v.lawEl.title = N.lawName;
       v.lawEl.href = '/' + N.slug + '/index.html';
+      noteRecent(N.slug, N.lawAbbr);
+      v.syncStar();
       if (isMain) document.title = (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '');
       v.article = el('article', { class: 'gx-art gx-cur-norm' + (N.abs.length ? '' : ' gx-gone'), 'data-file': N.file, 'data-bez': N.bez, 'data-law': N.lawAbbr, 'data-title': (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '') },
         normHead(N.bez, N.lawAbbr, N.tit),
@@ -1753,17 +1782,7 @@
     const seg = el('div', { class: 'gx-seg', role: 'group', 'aria-label': 'Anzeige' }, bNorm, bAbs, bLaw);
     const splitBtn = el('button', { class: 'gx-hbtn gx-splitbtn', type: 'button', 'aria-pressed': 'false', title: 'Zweites Gesetz daneben öffnen', onclick: () => (viewB ? closeSplit() : openSplit(null)) },
       icon('columns'), el('span', { text: 'Parallelansicht' }));
-    const themeIcon = el('span', { class: 'gx-ticon' });
-    const themeLabel = el('span', { class: 'gx-tlabel' });
-    const themeBtn = el('button', { class: 'gx-hbtn', type: 'button', onclick: () => { store('gx-theme', isDark() ? 'light' : 'dark'); applyTheme(); syncTheme(); } },
-      themeIcon, themeLabel);
-    const syncTheme = () => {
-      applyTheme();
-      const dark = isDark();
-      themeIcon.replaceChildren(icon(dark ? 'sun' : 'moon'));
-      themeLabel.textContent = dark ? 'Hell' : 'Dunkel';
-      themeBtn.title = dark ? 'Zum hellen Modus wechseln' : 'Zum dunklen Modus wechseln';
-    };
+    const { themeBtn, syncTheme } = themeButton();
     // Optionen (Zahnrad)
     const rerender = () => [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); });
     const optItem = (label, key, on, dep) => {
@@ -1791,14 +1810,12 @@
     } }, icon('gear'));
     document.addEventListener('click', e => { if (!optPanel.hidden && !optPanel.contains(e.target)) { optPanel.hidden = true; optBtn.setAttribute('aria-expanded', 'false'); } });
     const header = el('header', { class: 'gx-head' },
-      el('div', { class: 'gx-head-l' }, seg, splitBtn),
+      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', title: 'Startseite', 'aria-label': 'Startseite' }, icon('home')), seg, splitBtn),
       el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true), el('div', { class: 'gx-optwrap' }, optBtn, optPanel)));
 
     document.body.replaceChildren(header, el('div', { class: 'gx-views' }, viewA.root));
     document.body.className = 'gx' + (store('gx-cite') === '1' ? ' gx-cite' : '');
     syncTheme();
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    if (mq.addEventListener) mq.addEventListener('change', syncTheme);
     document.title = (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '');
 
     docCache.set(location.pathname, Promise.resolve(srcDoc));
@@ -1904,6 +1921,161 @@
     if (savedPane != null) { openSplit(savedPane || null, true); activeView = viewA; }
   }
 
+  function themeButton() {
+    const themeIcon = el('span', { class: 'gx-ticon' });
+    const themeLabel = el('span', { class: 'gx-tlabel' });
+    const themeBtn = el('button', { class: 'gx-hbtn', type: 'button', onclick: () => { store('gx-theme', isDark() ? 'light' : 'dark'); applyTheme(); syncTheme(); } },
+      themeIcon, themeLabel);
+    const syncTheme = () => {
+      applyTheme();
+      const dark = isDark();
+      themeIcon.replaceChildren(icon(dark ? 'sun' : 'moon'));
+      themeLabel.textContent = dark ? 'Hell' : 'Dunkel';
+      themeBtn.title = dark ? 'Zum hellen Modus wechseln' : 'Zum dunklen Modus wechseln';
+    };
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', syncTheme);
+    return { themeBtn, syncTheme };
+  }
+
+  // ---------- Startseite ----------
+  const FAV_MAX = 5, RECENT_MAX = 5;
+  const AREAS = [
+    ['Zivilrecht', { BGB: 'bgb', EGBGB: 'bgbeg', ZPO: 'zpo', GVG: 'gvg', FamFG: 'famfg', HGB: 'hgb', GmbHG: 'gmbhg', InsO: 'inso', StVG: 'stvg', ProdHaftG: 'prodhaftg_2026' }],
+    ['Strafrecht', { StGB: 'stgb', StPO: 'stpo', GVG: 'gvg', JGG: 'jgg', OWiG: 'owig_1968', BtMG: 'btmg_1981', KCanG: 'kcang', StVG: 'stvg', WaffG: 'waffg_2002', BZRG: 'bzrg' }],
+    ['Öffentliches Recht', { GG: 'gg', BVerfGG: 'bverfgg', VwGO: 'vwgo', VwVfG: 'vwvfg', VwVG: 'vwvg', VwZG: 'vwzg_2005', BauGB: 'bbaug', BauNVO: 'baunvo', BImSchG: 'bimschg', GewO: 'gewo' }]
+  ];
+  const FEATURES = [
+    ['Suche', 'Norm (823 bgb), Gesetz (kwg) oder Stichwort im Gesetz, auch wortlautgenau mit Anführungszeichen.'],
+    ['Verweise mit Vorschau', 'Beim Hovern erscheint die Norm, auf die verwiesen wird, absatzgenau.'],
+    ['Interne Verweise', 'Verweist eine Norm auf sich selbst, wird die Stelle markiert. Ein Klick springt hin, der Pfeil daneben zurück.'],
+    ['Drei Ansichten', 'Einzelne Norm, ganzer Abschnitt oder das gesamte Gesetz untereinander.'],
+    ['Parallelansicht', 'Zwei Gesetze nebeneinander. Mit ⌥-Klick (Alt) öffnet sich ein Verweis direkt daneben.'],
+    ['Optionen', 'Über das Zahnrad: Legaldefinitionen verlinken und Zitate per Klick kopieren.']
+  ];
+  const KEYS = [['/', 'Suche'], ['↑ ↓', 'Norm zurück / vor'], ['← →', 'Abschnitt zurück / vor']];
+
+  // Listen als [[Adresse, Kürzel], …]
+  function readList(k) {
+    try { const l = JSON.parse(store(k) || '[]'); return Array.isArray(l) ? l.filter(x => Array.isArray(x) && x[0] && x[1]) : []; } catch (e) { return []; }
+  }
+  const lawLabel = (slug, abbr) => {
+    for (const [, m] of AREAS) for (const k in m) if (m[k] === slug) return k;
+    return (LAWIDX && LAWIDX.abbrOf.get(slug)) || REV[slug] || abbr.split(/\s+-\s+/).pop();
+  };
+  const isFav = slug => readList('gx-favs').some(x => x[0] === slug);
+  function addFav(slug, label) {
+    const l = readList('gx-favs');
+    if (l.some(x => x[0] === slug)) return true;
+    if (l.length >= FAV_MAX) return false;
+    store('gx-favs', JSON.stringify([...l, [slug, label]]));
+    return true;
+  }
+  function removeFav(slug) { store('gx-favs', JSON.stringify(readList('gx-favs').filter(x => x[0] !== slug))); }
+  function noteRecent(slug, abbr) {
+    const l = readList('gx-recent');
+    if (l[0] && l[0][0] === slug) return;
+    store('gx-recent', JSON.stringify([[slug, lawLabel(slug, abbr)], ...l.filter(x => x[0] !== slug)].slice(0, RECENT_MAX)));
+  }
+
+  function buildHome() {
+    document.querySelectorAll('link[rel="stylesheet"], style').forEach(n => { if (n !== hide) n.remove(); });
+    document.documentElement.lang = 'de';
+    applyTheme();
+    document.head.append(el('style', { text: CSS }));
+    viewA = createView(true); // nur das Suchfeld der Ansicht wird gebraucht
+    activeView = viewA;
+    const form = viewA.input.closest('form');
+
+    // Gesetz öffnen: erste Norm laut Inhaltsverzeichnis. Die Adresse wird schon beim Zeigen ermittelt,
+    // damit auch „in neuem Tab öffnen“ in der neuen Ansicht landet.
+    const lawLink = (slug, label) => {
+      const a = el('a', { class: 'gx-law', href: '/' + slug + '/index.html', text: label });
+      const ready = () => loadToc(slug).then(d => { const f = d.find(x => x.f); if (f) a.href = '/' + slug + '/' + f.f; }).catch(() => { /* Original-Inhaltsverzeichnis */ });
+      a.addEventListener('mouseenter', ready);
+      a.addEventListener('focus', ready);
+      a.addEventListener('click', e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || !/index\.html$/.test(a.getAttribute('href'))) return;
+        e.preventDefault();
+        ready().then(() => { location.href = a.href; });
+      });
+      return a;
+    };
+    const favs = el('div', { class: 'gx-laws' }), recent = el('div', { class: 'gx-laws' });
+    let adding = false;
+    const drawFavs = () => {
+      const l = readList('gx-favs');
+      favs.replaceChildren(...l.map(([slug, label]) => el('span', { class: 'gx-fav' }, lawLink(slug, label),
+        el('button', { type: 'button', class: 'gx-favx', title: label + ' entfernen', 'aria-label': label + ' aus den Favoriten entfernen', text: '×', onclick: () => { removeFav(slug); drawFavs(); } }))));
+      if (l.length >= FAV_MAX) { adding = false; return; }
+      if (adding) { const p = favPicker(); favs.append(p); p.querySelector('input').focus(); }
+      else favs.append(el('button', { type: 'button', class: 'gx-law gx-favadd', text: '+ Gesetz hinzufügen', onclick: () => { adding = true; drawFavs(); } }));
+    };
+    const favPicker = () => {
+      const inp = el('input', { 'aria-label': 'Gesetz als Favorit hinzufügen', placeholder: 'Kürzel oder Name', spellcheck: 'false', autocomplete: 'off' });
+      const list = el('div', { class: 'gx-sres', role: 'listbox' }); list.hidden = true;
+      let items = [], act = 0, n = 0, done = false;
+      const close = () => { if (done) return; done = true; adding = false; drawFavs(); };
+      const pick = l => { if (!l || done) return; done = true; adding = false; addFav(l.slug, l.label || l.title); drawFavs(); const b = favs.querySelector('.gx-favadd'); if (b) b.focus(); };
+      const mark = i => { act = i; [...list.children].forEach((x, k) => x.classList.toggle('gx-sact', k === i)); };
+      const update = async () => {
+        const id = ++n, q = inp.value.trim();
+        if (q.length < 2) { items = []; list.hidden = true; return; }
+        await lawIndex();
+        if (id !== n || done) return;
+        items = lawMatches(q).laws;
+        list.replaceChildren(...(items.length ? items.map((l, i) => {
+          const o = el('div', { class: 'gx-sitem', role: 'option' }, el('span', { class: 'gx-stitle' }, l.label ? el('b', { text: l.label + ' ' }) : '', l.title));
+          o.addEventListener('mousedown', e => { e.preventDefault(); pick(l); });
+          o.addEventListener('mousemove', () => mark(i));
+          return o;
+        }) : [el('div', { class: 'gx-shead', text: 'Kein Gesetz gefunden' })]));
+        list.hidden = false;
+        if (items.length) mark(0);
+      };
+      inp.addEventListener('input', update);
+      inp.addEventListener('blur', () => setTimeout(close, 120));
+      inp.addEventListener('keydown', async e => {
+        if (e.key === 'Enter') { e.preventDefault(); if (!items.length) await update(); pick(items[act]); }
+        else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+        else if (items.length && e.key === 'ArrowDown') { e.preventDefault(); mark(Math.min(items.length - 1, act + 1)); }
+        else if (items.length && e.key === 'ArrowUp') { e.preventDefault(); mark(Math.max(0, act - 1)); }
+      });
+      return el('span', { class: 'gx-favpick' }, inp, list);
+    };
+    const drawRecent = () => {
+      const l = readList('gx-recent');
+      recent.replaceChildren(...(l.length ? l.map(([slug, label]) => lawLink(slug, label)) : [el('span', { class: 'gx-hempty', text: 'Noch kein Gesetz geöffnet' })]));
+    };
+    const row = (name, cell) => el('div', { class: 'gx-hrow' }, el('h2', { text: name }), cell);
+    const { themeBtn, syncTheme } = themeButton();
+    const foot = (href, text) => el('a', { href, text });
+    const ext = (href, text) => el('a', { href, text, target: '_blank', rel: 'noopener' });
+    const repo = CHANGELOG_URL.split('/blob/')[0];
+    document.body.replaceChildren(
+      el('header', { class: 'gx-head' }, el('div', { class: 'gx-head-l' }), el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true))),
+      el('main', { class: 'gx-home' }, el('div', { class: 'gx-hin' },
+        el('h1', { text: 'Gesetze im Internet' }), form,
+        el('section', { class: 'gx-hrows', 'aria-label': 'Gesetze' }, row('Favoriten', favs), row('Verlauf', recent),
+          ...AREAS.map(([name, m]) => row(name, el('div', { class: 'gx-laws' }, ...Object.keys(m).map(k => lawLink(m[k], k)))))),
+        el('section', { class: 'gx-hfeat', 'aria-label': 'Funktionen' },
+          ...FEATURES.map(([t, x]) => el('div', {}, el('h3', { text: t }), el('p', { text: x })))),
+        el('div', { class: 'gx-hkeys' }, ...KEYS.map(([k, t]) => el('span', {}, ...k.split(' ').map(x => el('kbd', { text: x })), t))),
+        el('footer', { class: 'gx-hfoot' },
+          el('div', {}, foot('aktuell.html', 'Alle Gesetze A–Z'), foot('aktuDienst.html', 'Aktualitätendienst'), foot('hinweise.html', 'Hinweise'), foot('impressum.html', 'Impressum'), foot('datenschutz.html', 'Datenschutz')),
+          el('div', {}, el('span', { text: 'Gesetze im Internet (but better) ' + VERSION }), ext(CHANGELOG_URL, 'Änderungen'), ext(repo, 'GitHub'))))));
+    document.body.className = 'gx';
+    document.title = 'Gesetze im Internet';
+    syncTheme(); drawFavs(); drawRecent();
+    // beim Zurückblättern aus dem Browser-Zwischenspeicher: Listen auffrischen
+    window.addEventListener('pageshow', e => { if (e.persisted) { drawFavs(); drawRecent(); } });
+    document.addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+      if (e.key === '/') { e.preventDefault(); viewA.input.focus(); }
+    });
+    showNews();
+  }
+
   // Hell / Dunkel: ohne eigene Wahl folgt die Seite der Systemeinstellung
   function isDark() {
     const t = store('gx-theme');
@@ -1965,7 +2137,7 @@
     if (seen === VERSION) return;
     store('gx-seen', VERSION);
     // Neuinstallation (noch keine Einstellungen gespeichert): kein Hinweis
-    if (!seen && !Object.keys(localStorage).some(k => k.startsWith('gx-') && k !== 'gx-seen')) return;
+    if (!seen && !Object.keys(localStorage).some(k => k.startsWith('gx-') && k !== 'gx-seen' && k !== 'gx-recent')) return;
     // alle Versionen seit dem letzten gesehenen Hinweis (ohne Angabe: nur die aktuelle)
     const cmp = (x, y) => { const p = x.split('.').map(Number), q = y.split('.').map(Number); for (let i = 0; i < 3; i++) if ((p[i] || 0) !== (q[i] || 0)) return (p[i] || 0) - (q[i] || 0); return 0; };
     const rel = seen ? RELEASES.filter(r => cmp(r.v, seen) > 0) : RELEASES.slice(0, 1);
@@ -1994,6 +2166,8 @@
 
   function icon(name) {
     const paths = {
+      star: '<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
+      home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/>',
       search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
       left: '<path d="M15 6l-6 6 6 6"/>',
       right: '<path d="M9 6l6 6-6 6"/>',
@@ -2090,7 +2264,6 @@ a.gx-g:hover{text-decoration:underline}
 .gx-cbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;height:56px;padding:0 16px;border-bottom:1px solid var(--line);flex-shrink:0}
 .gx-cside{display:flex;align-items:center;gap:4px;min-width:0}
 .gx-cr{justify-content:flex-end}
-.gx-cmid{min-width:0;text-align:center}
 .gx-vlaw{display:block;font-weight:600;font-size:15px;color:var(--head)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50vw}
 .gx-vlaw:hover{text-decoration:underline}
 .gx-search{margin:0;width:100%;max-width:320px;display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border:1px solid var(--fieldline);border-radius:8px;background:var(--field);color:var(--faint)}
@@ -2106,6 +2279,36 @@ a.gx-g:hover{text-decoration:underline}
 .gx-ssnip{display:block;margin-top:2px;font-size:12px;line-height:1.45;color:var(--mute)}
 .gx-sres mark,.gx-qh{background:var(--hlt);color:inherit;border-radius:2px}
 .gx-search kbd{font:inherit;font-size:12px;border:1px solid var(--fieldline);border-radius:4px;padding:1px 6px}
+.gx-cmid{min-width:0;display:flex;align-items:center;justify-content:center;gap:4px}
+.gx-star{width:30px;height:30px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--faint);cursor:pointer;padding:0}
+.gx-star:hover{background:var(--field);color:var(--head)}.gx-star.gx-on{color:var(--link)}.gx-star.gx-on svg{fill:currentColor}.gx-star svg{width:16px;height:16px}
+.gx-homebtn{padding:0 9px;color:var(--mute)!important}.gx-homebtn:hover{color:var(--head)!important}
+/* Startseite */
+.gx-home{height:calc(100vh - 52px);overflow-y:auto;padding:0 32px}
+.gx-hin{max-width:960px;margin:0 auto;padding:44px 0 32px;display:flex;flex-direction:column}
+.gx-home h1{margin:0 0 20px;font-size:26px;font-weight:600;letter-spacing:-.01em;color:var(--head);text-align:center}
+.gx-home .gx-search{max-width:520px;height:44px;margin:0 auto 36px;z-index:5}.gx-home .gx-search input{font-size:15px}
+.gx-home .gx-search .gx-sres{left:0;right:0;width:auto;max-width:none}
+.gx-hrow{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.gx-hrow:last-child{border-bottom:1px solid var(--line)}
+.gx-hrow h2{margin:0;font-size:13px;font-weight:500;color:var(--mute)}
+.gx-laws{display:flex;flex-wrap:wrap;gap:8px;min-height:32px;align-items:center}
+.gx-law{display:inline-flex;align-items:center;height:32px;padding:0 11px;border:1px solid var(--boxline);border-radius:6px;background:var(--box);color:var(--head)!important;font:500 13px Inter,system-ui,sans-serif;white-space:nowrap}
+.gx-law:hover{border-color:var(--ul);color:var(--link)!important}
+.gx-fav{position:relative;display:inline-flex}.gx-fav .gx-law{padding-right:28px}
+.gx-favx{position:absolute;right:3px;top:4px;width:24px;height:24px;border:0;background:none;border-radius:5px;color:var(--faint);font-size:15px;line-height:1;cursor:pointer;padding:0}.gx-favx:hover{color:var(--head);background:var(--hl)}
+.gx-favadd{background:none;border-style:dashed;border-color:var(--fieldline);color:var(--mute)!important;cursor:pointer}
+.gx-favpick{position:relative}.gx-favpick input{height:32px;width:180px;padding:0 10px;border:1px solid var(--ul);border-radius:6px;background:var(--field);color:var(--head);font:13px Inter,system-ui,sans-serif;outline:none}
+.gx-favpick .gx-sres{width:420px}
+.gx-hempty{font-size:13px;color:var(--faint)}
+.gx-hfeat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;margin-top:36px}
+.gx-hfeat h3{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--head)}
+.gx-hfeat p{margin:0;font-size:13px;line-height:1.5;color:var(--mute);text-wrap:pretty}
+.gx-hkeys{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:28px;font-size:13px;color:var(--mute)}
+.gx-hkeys span{display:inline-flex;align-items:center;gap:4px}.gx-hkeys kbd{font:12px Inter,system-ui,sans-serif;border:1px solid var(--fieldline);border-radius:4px;padding:2px 7px;background:var(--field);color:var(--ink)}.gx-hkeys kbd:last-of-type{margin-right:5px}
+.gx-hfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:40px;font-size:12px;color:var(--faint)}
+.gx-hfoot div{display:flex;flex-wrap:wrap;gap:6px 16px}.gx-hfoot a{color:var(--mute)}.gx-hfoot a:hover{text-decoration:underline}
+@media (max-width:800px){.gx-hfeat{grid-template-columns:repeat(2,minmax(0,1fr))}.gx-hrow{grid-template-columns:1fr;gap:8px}}
 .gx-pbtn{width:36px;height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--mute);cursor:pointer}
 .gx-pbtn:hover{background:var(--field);color:var(--head)}
 .gx-gbar{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 16px 4px;flex-shrink:0;min-height:48px}
