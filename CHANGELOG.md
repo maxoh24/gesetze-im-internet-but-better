@@ -7,6 +7,8 @@
 
 **Fehlerbehebungen**
 - EGBGB: Art. 1 bis 223a und weitere Artikel ohne Paragraphen (zB das IPR mit Art. 40) fehlten im Inhaltsverzeichnis, in der Gesamtansicht und in der Suche. Sie funktionieren jetzt wie jede andere Norm. Dasselbe gilt für das EGAO.
+- EGBGB: Verweise auf andere Artikel des EGBGB (zB in Art. 41 auf Art. 38 bis 40) sind verlinkt. Artikel aus EU-Verordnungen und anderen Gesetzen sowie Verweise auf frühere Fassungen bleiben Text.
+- Falsche Verweise behoben, zB § 1303 in § 1305 BGB (führte ins EGBGB) und „Kapitels II dieser Verordnung“ in Art. 17 EGBGB.
 - Die Suche versteht `40 egbgb`, `art 40 egbgb` und `229 § 5 egbgb`.
 - Die Gesamtansicht zeigt keine redaktionellen Fußnoten („(+++ … +++)“) mehr als Normtext.
 - `bpolg` öffnet das neue Bundespolizeigesetz statt des alten.

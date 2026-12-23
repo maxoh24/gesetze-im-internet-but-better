@@ -416,6 +416,7 @@
       const sgb = sgbSlug(text.slice(end).replace(/^\s+/, ''));
       if (sgb) return { slug: sgb, explicit: true };
       if (LAWS[word]) return { slug: LAWS[word], explicit: true };
+      if (otherAct(text.slice(end), ctx.slug)) return { slug: null, explicit: true };
       if (art === 'dieses' || art === 'dieser') return { slug: ctx.slug, explicit: true };
       if (art && /^[A-ZÄÖÜ]/.test(word)) {
         const rest = text.slice(end).replace(/^\s+(?:des|der)\s+/, '');
@@ -432,7 +433,7 @@
     const lawAfter = end => lawAfterX(end).slug;
     for (let i = runs.length - 1; i >= 0; i--) {
       const r = runs[i], next = runs[i + 1];
-      const joined = next && /^\s*(?:,|und|oder|sowie)?\s*$/.test(text.slice(r.end, next.start));
+      const joined = next && next.isArt === r.isArt && /^\s*(?:,|und|oder|sowie)?\s*$/.test(text.slice(r.end, next.start));
       r.slug = joined ? next.slug : lawAfter(r.end);
     }
     // "Artikel 248 §§ 1 bis 12, 13 … und §§ 14 bis 16" oder "Artikel 247 § 12 … in Verbindung mit § 6 … des EGBGB":
@@ -457,10 +458,14 @@
 
     // 3. Ausgeben (Text zwischen den Zitaten auf normeninterne Verweise prüfen)
     const plain = (a, b) => frag.append(internalRefs(text.slice(a, b), ctx, text.slice(b)));
+    // "gemäß Artikel 3 Nummer 3 oder … gemäß Artikel 3 Nummer 4 der Verordnung": beide meinen die Verordnung
+    const alien = new Set(runs.filter(r => r.isArt && (r.slug !== ctx.slug || foreignArt(text.slice(r.end)))).flatMap(r => r.items.map(x => x.num)));
+    const own = [];
     let last = 0;
     for (const r of runs) {
       let slug = r.slug;
-      if (r.isArt && slug === ctx.slug && ctx.slug !== 'gg') slug = null;
+      const sameArt = r.isArt && slug === ctx.slug && ctx.slug !== 'gg';
+      if (sameArt && (!ART_LAWS.has(slug) || foreignArt(text.slice(r.end)) || alien.has(r.items[0].num))) slug = null;
       plain(last, r.start);
       // Artikelnummer bleibt unverlinkt, wenn Paragraphen folgen (die Paragraphen tragen die Links)
       if (!slug || r.hasParas) { frag.append(text.slice(r.start, r.end)); last = r.end; continue; }
@@ -474,13 +479,16 @@
         // § bleibt unverlinkt; bei nur einer Norm samt Abs./Satz verlinken, sonst nur die Nummern
         const e = r.items.length === 1 ? r.end : it.e;
         frag.append(text.slice(p, it.s));
-        frag.append(el('a', { href: normUrl(slug, it.num, r.isArt, artNum), class: 'gx-ref', 'data-abs': it.abs ? it.abs + (it.absTo ? '-' + it.absTo : '') : '', text: text.slice(it.s, e) }));
+        const a = el('a', { href: normUrl(slug, it.num, r.isArt, artNum), class: 'gx-ref', 'data-abs': it.abs ? it.abs + (it.absTo ? '-' + it.absTo : '') : '', text: text.slice(it.s, e) });
+        frag.append(a);
+        if (sameArt) own.push(a);
         p = e;
       }
       frag.append(text.slice(p, r.end));
       last = r.end;
     }
     plain(last, text.length);
+    if (own.length) checkArts(ctx.slug, own);
     return frag;
   }
 
@@ -528,7 +536,7 @@
   const SUNIT1 = new RegExp(SUNIT, 'g');
   const levelsOf = str => [...str.matchAll(SUNIT1)].map(x => {
     const kw = x[0].match(/(Unterabschnitt|Abschnitt|Untertitel|Titel|Unterkapitel|Kapitel|Unterabteilung|Abteilung|Buch|Teil)/)[1];
-    return { k: kindOf(kw), num: numOf(x[0].replace(/(Unterabschnitt|Abschnitt|Untertitel|Titel|Unterkapitel|Kapitel|Unterabteilung|Abteilung|Buch|Teil)\w*/, '').trim() || '') };
+    return { k: kindOf(kw), rom: /\b[IVXLC]+\b/.test(x[0]), num: numOf(x[0].replace(/(Unterabschnitt|Abschnitt|Untertitel|Titel|Unterkapitel|Kapitel|Unterabteilung|Abteilung|Buch|Teil)\w*/, '').trim() || '') };
   });
   function internalRefs(text, ctx, after) {
     const f = document.createDocumentFragment();
@@ -557,10 +565,38 @@
     f.append(internalRefs0(text.slice(last), ctx, after));
     return f;
   }
+  // "dieser Verordnung" in einem Gesetz meint eine zuvor genannte (EU-)Verordnung, nicht das Gesetz selbst
+  function otherAct(rest, slug) {
+    const m = rest.match(/^\s+dieser\s+(\S*[Vv]erordnung|Richtlinie)\b/);
+    if (!m) return false;
+    return /^Richtlinie/.test(m[1]) || ART_LAWS.has(slug) || !!(LAWIDX && LAWIDX.titleOf.get(slug) && !/verordnung/i.test(LAWIDX.titleOf.get(slug)));
+  }
+  // Steht hinter dem Artikel (nach weiteren Artikeln, Absätzen usw.) eine Verordnung, Richtlinie oder ein anderes Gesetz?
+  const ART_CHAIN = /^(?:\s|,|(?:und|oder|sowie|bis|in Verbindung mit|(?:des|den|die|der|nach|gemäß)\s+(?=Artikel)|Artikel[ns]?|Absatz|Satz|Nummer|Buchstabe|erste|zweite|Alternative|\d+[a-z]?|[a-z])\b|(?:Abs|Nr|Buchst)\.)*/;
+  function foreignArt(rest) {
+    if (/^\s+dieses\s+Gesetzes\b/.test(rest)) return false;
+    const r = rest.replace(ART_CHAIN, '');
+    if (/^(?:des|dieses)\s+(?:Gesetzes\b(?=\s*(?:$|[,.;]))|Einführungsgesetzes\s+zum\s+Bürgerlichen)/.test(r)) return false;
+    if (/^(?:der|des|dieser|dieses|zum|zur)\s+(?:[A-ZÄÖÜ][^\s,.;]*\s+){0,2}[A-ZÄÖÜa-zäöüß-]*(?:gesetz(?:es)?|ordnung|richtlinie|vertrag(?:e?s)?|übereinkommens?|abkommens?|charta)\b/i.test(r) && /^\S+\s+[A-ZÄÖÜ]/.test(r)) return true;
+    return /^in\s+(?:der|seiner|ihrer)\s+(?:am|bis|vor)\b[^.;]{0,60}\bFassung\b/.test(r); // frühere Fassung: der heutige Text wäre irreführend
+  }
+  // Verweise auf Artikel desselben Gesetzes gegen das Verzeichnis prüfen: "Artikel 57" → "Art 57 und 58"; unbekannte Artikel bleiben Text
+  function checkArts(slug, links) {
+    loadToc(slug).then(d => {
+      const files = d.filter(x => x.f).map(x => x.f);
+      for (const a of links) {
+        const num = a.getAttribute('href').match(/art_([^_.]+)\.html$/)[1];
+        if (files.includes('art_' + num + '.html') || files.some(f => f.startsWith('art_' + num + '__'))) continue;
+        const range = files.find(f => { const m = f.match(/^art_(\d+)_(?:bis|und)_(\d+)\.html$/); return m && parseInt(num, 10) >= +m[1] && parseInt(num, 10) <= +m[2]; });
+        if (range) a.setAttribute('href', '/' + slug + '/' + range); else a.replaceWith(a.textContent);
+      }
+    }).catch(() => { /* Links bleiben */ });
+  }
   // Welches Gesetz meint der Gliederungsverweis? null = keins, das wir kennen (Anlage, Richtlinie …)
   function srefLaw(rest, ctx) {
     const mm = rest.match(/^\s+(?:(des|der|dieses|dieser)\s+)?([A-Za-zÄÖÜäöüß-]+)/);
     if (!mm) return ctx.slug;
+    if (otherAct(rest, ctx.slug)) return null;
     if (mm[1] && /^dies/.test(mm[1])) return ctx.slug;
     if (LAWS[mm[2]]) return LAWS[mm[2]];
     const r2 = rest.replace(/^\s+(?:des|der)\s+/, '');
@@ -583,7 +619,7 @@
         const i = stack.findIndex(s => s.k === k || s.k.toLowerCase() === 'unter' + k.toLowerCase());
         if (i >= 0) stack.length = i;
         const num = numOf(it.h);
-        stack.push({ k, num, idx });
+        stack.push({ k, num, idx, rom: /\b[IVXLC]+\b/.test(it.h) });
         paths.push({ idx, p: stack.slice() });
       } else if (curFile && it.f === curFile) cur = stack.slice();
     });
@@ -591,7 +627,7 @@
     let best = null, bestSc = -1;
     for (const x of paths) {
       // gemeinte Einheit = letztes Glied des Pfads; alle genannten Ebenen müssen im Pfad vorkommen (Reihenfolge egal: "Zweiter Abschnitt des Ersten Buches")
-      const eq = (s, l) => s.k === l.k && s.num === l.num;
+      const eq = (s, l) => s.k === l.k && s.num === l.num && (!l.rom || s.rom);
       const last = x.p[x.p.length - 1];
       if (!levels.some(l => eq(last, l)) || !levels.every(l => x.p.some(s => eq(s, l)))) continue;
       let sc = 0;
