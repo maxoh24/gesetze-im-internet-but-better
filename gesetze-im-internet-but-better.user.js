@@ -439,7 +439,7 @@
     // "Artikel 248 §§ 1 bis 12, 13 … und §§ 14 bis 16" oder "Artikel 247 § 12 … in Verbindung mit § 6 … des EGBGB":
     // die Paragraphen gehören zum Artikel, das Gesetz steht am Ende der Kette
     const CONT = /^\s*(?:,|und|oder|sowie|in Verbindung mit|i\.\s?V\.\s?m\.)?\s*$/;
-    for (let i = 0; i < runs.length; i++) {
+    for (let i = runs.length - 1; i >= 0; i--) {
       const r = runs[i];
       if (!(r.isArt && r.items.length === 1 && runs[i + 1] && !runs[i + 1].isArt && /^\s*$/.test(text.slice(r.end, runs[i + 1].start)))) continue;
       r.hasParas = true;
@@ -450,6 +450,9 @@
       }
       let slug = null;
       for (const g of group) { const x = lawAfterX(g.end); if (x.explicit) { slug = x.slug; break; } }
+      // "Artikel 247 § 6 … sowie Artikel 246a § 1 des EGBGB": Das Gesetz steht erst hinter dem nächsten Artikel
+      const nx = runs[i + 1 + group.length];
+      if (!slug && nx && nx.isArt && CONT.test(text.slice(group[group.length - 1].end, nx.start))) slug = nx.slug;
       if (!slug) slug = r.slug;
       r.slug = slug;
       group.forEach(g => { g.artNum = r.items[0].num; g.slug = slug; });
