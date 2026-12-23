@@ -578,7 +578,7 @@
     const r = rest.replace(ART_CHAIN, '');
     if (/^(?:des|dieses)\s+(?:Gesetzes\b(?=\s*(?:$|[,.;]))|Einführungsgesetzes\s+zum\s+Bürgerlichen)/.test(r)) return false;
     if (/^(?:der|des|dieser|dieses|zum|zur)\s+(?:[A-ZÄÖÜ][^\s,.;]*\s+){0,2}[A-ZÄÖÜa-zäöüß-]*(?:gesetz(?:es)?|ordnung|richtlinie|vertrag(?:e?s)?|übereinkommens?|abkommens?|charta)\b/i.test(r) && /^\S+\s+[A-ZÄÖÜ]/.test(r)) return true;
-    return /^in\s+(?:der|seiner|ihrer)\s+(?:am|bis|vor)\b[^.;]{0,60}\bFassung\b/.test(r); // frühere Fassung: der heutige Text wäre irreführend
+    return /^in\s+(?:der|seiner|ihrer)\s+(?:am|bis|vor)\b[^;]{0,60}?\bgeltenden Fassung\b/.test(r); // frühere Fassung: der heutige Text wäre irreführend
   }
   // Verweise auf Artikel desselben Gesetzes gegen das Verzeichnis prüfen: "Artikel 57" → "Art 57 und 58"; unbekannte Artikel bleiben Text
   function checkArts(slug, links) {
