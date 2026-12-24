@@ -6,7 +6,8 @@
 - Der Stern neben dem Gesetzesnamen speichert ein Gesetz als Favorit; „Startseite“ oben links führt zurück.
 - Kurze Einführung: Das „?“ oben rechts erklärt auf der Startseite und in der Normansicht Schritt für Schritt die wichtigsten Funktionen. Bei einer Neuinstallation startet sie einmal von selbst.
 - Parallelansicht: Links und rechts lassen sich Norm, Abschnitt und Gesamtansicht unabhängig voneinander einstellen. Der Knopf öffnet rechts zunächst dieselbe Norm wie links.
-- Suche: Sie steht nur noch links. Mit ⌥ + Enter (Mac) bzw. Alt + Enter (Windows) öffnet sich der Treffer rechts daneben.
+- Suche: Mit ⌥ + Enter (Mac) bzw. Alt + Enter (Windows) öffnet sich der Treffer rechts daneben.
+- Die Zeile mit Gesetz, Stern und Suche geht über die ganze Breite, das Inhaltsverzeichnis beginnt darunter.
 - Einstellungen und Favoriten bleiben erhalten, wenn Cookies und Websitedaten gelöscht werden. Der Verlauf wird dabei mitgelöscht.
 - Nachtmodus: In den Optionen lässt sich einstellen, ob er automatisch dem System folgt.
 

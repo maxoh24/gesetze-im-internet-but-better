@@ -1376,6 +1376,11 @@
   const modeKey = v => (v && !v.isMain ? 'gx-mode2' : 'gx-mode');
   const MODE = v => { const m = store(modeKey(v)); if (!m && v && !v.isMain) return 'norm'; return m === 'norm' || m === 'gesetz' ? m : 'abschnitt'; };
   let viewA = null, viewB = null, activeView = null;
+  // zuletzt benutzte Ansicht: dorthin gehen die Tasten, nur dort steht das „/“ im Suchfeld
+  const setActive = v => {
+    activeView = v;
+    [viewA, viewB].forEach(x => x && x.root.classList.toggle('gx-active', x === v));
+  };
   const ALT = /Mac/.test(navigator.platform || '') ? '⌥' : 'Alt';
 
   function createView(isMain) {
@@ -1402,7 +1407,7 @@
       const cur = v.toc.querySelector('.gx-cur'); if (cur) v.showRow(v.toc, cur);
     };
 
-    // Kopf über den Normen: Inhaltsverzeichnis · Gesetz (mittig) · Suche – rechts gespiegelt und ohne Suche
+    // Kopf über den Normen: Inhaltsverzeichnis · Gesetz (mittig) · Suche – rechts gespiegelt. Läuft über die ganze Breite der Ansicht, das Verzeichnis beginnt darunter
     v.lawEl = el('a', { class: 'gx-vlaw', href: '#' });
     v.input = el('input', { 'aria-label': 'Paragraph, Gesetz oder Stichwort', title: HOME ? null : 'Paragraph, Gesetz oder Stichwort (' + ALT + ' + Enter öffnet rechts daneben)', placeholder: HOME ? 'Paragraph, Gesetz oder Stichwort' : null, spellcheck: 'false', autocomplete: 'off' });
     // Stern: Gesetz als Favorit für die Startseite
@@ -1421,12 +1426,12 @@
       v.star.setAttribute('aria-label', v.star.title);
     };
     // Trefferliste unter dem Suchfeld
-    v.sres = el('div', { class: 'gx-sres gx-sres-r', role: 'listbox' });
+    v.sres = el('div', { class: 'gx-sres' + (isMain ? ' gx-sres-r' : ''), role: 'listbox' });
     v.sres.hidden = true;
     let sTimer = null, sId = 0, sItems = [], sActive = -1, sTerms = [];
     const sHide = () => { v.sres.hidden = true; sActive = -1; };
     const sSet = i => { sItems.forEach((x, k) => x.classList.toggle('gx-sact', k === i)); sActive = i; if (sItems[i]) sItems[i].scrollIntoView({ block: 'nearest' }); };
-    // right: ⌥/Alt öffnet den Treffer in der rechten Ansicht (dort gibt es keine eigene Suche)
+    // right: ⌥/Alt öffnet den Treffer in der rechten Ansicht
     const sOpen = (a, right) => {
       if (!a) return;
       sHide(); v.input.blur();
@@ -1512,12 +1517,14 @@
       // "823 bgb" springt; eine Zahl allein bleibt im Gesetz der Ansicht
       const u = jumpUrl(v.input.value, v.N ? v.N.slug : lawSlug);
       if (!u) { if (HOME) toast('Bitte das Gesetz ergänzen, zB „' + v.input.value.trim() + ' bgb“'); return; }
-      if (NORM_RE.test(u)) { navMain(u); v.input.value = ''; v.input.blur(); } else location.href = u;
+      if (NORM_RE.test(u)) { v.go(u); v.input.value = ''; v.input.blur(); }
+      else if (isMain) location.href = u;
+      else { v.input.blur(); openLaw(u.split('/')[1]); }
     } }, icon('search'), v.input, el('kbd', { text: '/' }), v.sres);
     const tocBtn = el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Inhaltsverzeichnis ein- oder ausblenden', title: 'Inhaltsverzeichnis', onclick: v.toggleNav }, icon('list'));
     const side = (cls, ...k) => el('div', { class: 'gx-cside ' + cls }, ...k);
     v.cbar = el('div', { class: 'gx-cbar' },
-      isMain ? side('gx-cl', tocBtn) : side('gx-cl'),
+      isMain ? side('gx-cl', tocBtn) : side('gx-cl', form),
       el('div', { class: 'gx-cmid' }, v.lawEl, v.star),
       isMain ? side('gx-cr', form) : side('gx-cr', tocBtn, el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Rechte Ansicht schließen', title: 'Schließen', onclick: closeSplit }, icon('x'))));
     // Darunter: Abschnitt mit Pfeilen
@@ -1527,7 +1534,7 @@
     v.gbar = el('div', { class: 'gx-gbar' }, v.prevArrow, v.groupLabel, v.nextArrow);
     // mit Parallelansicht hat jede Seite ihren eigenen Umschalter, der in der oberen Leiste ist dann ausgeblendet
     v.mbar = el('div', { class: 'gx-mbar' }, modeSeg(v));
-    v.col = el('div', { class: 'gx-col' }, v.cbar, v.mbar, v.gbar, v.mainWrap);
+    v.col = el('div', { class: 'gx-col' }, v.mbar, v.gbar, v.mainWrap);
 
     if (!isMain) {
       const setPane = x => { v.root.style.flexBasis = x + 'px'; };
@@ -1546,13 +1553,13 @@
         if (href && href !== '#') resolveUrl(new URL(href, location.origin + (v.url || '/')).pathname).then(u => v.load(u));
       });
     }
-    v.root.append(el('div', { class: 'gx-vbody' }, v.nav, v.col));
+    v.root.append(v.cbar, el('div', { class: 'gx-vbody' }, v.nav, v.col));
 
     const markScroll = () => { v.userScrolled = true; };
     v.main.addEventListener('wheel', markScroll, { passive: true });
     v.main.addEventListener('touchmove', markScroll, { passive: true });
-    v.root.addEventListener('pointerdown', () => { activeView = v; }, true);
-    v.root.addEventListener('focusin', () => { activeView = v; });
+    v.root.addEventListener('pointerdown', () => { setActive(v); }, true);
+    v.root.addEventListener('focusin', () => { setActive(v); });
 
     v.go = url => { if (!url) return; if (isMain) navMain(url); else v.load(url); };
     v.setTargets = (p, n, pl, nl) => {
@@ -1938,14 +1945,15 @@
       document.body.classList.add('gx-split');
       const b = document.querySelector('.gx-splitbtn'); if (b) b.setAttribute('aria-pressed', 'true');
     }
-    activeView = viewB;
+    setActive(viewB);
     viewB.pendingQ = terms || null;
-    viewB.load(url || viewA.url || location.pathname); // ohne Ziel: dieselbe Norm wie links
+    viewB.load(url || viewA.url || location.pathname); // ohne Ziel: dieselbe Norm wie links, die Suche ist gleich bereit
+    if (!url && !restoring) setTimeout(() => viewB && viewB.input.focus(), 0);
   }
   const lawBaseOf = v => '/' + (v.N ? v.N.slug : lawSlug) + '/';
   function closeSplit() {
     if (viewB) viewB.root.remove();
-    viewB = null; activeView = viewA;
+    viewB = null; setActive(viewA);
     document.body.classList.remove('gx-split');
     const b = document.querySelector('.gx-splitbtn'); if (b) b.setAttribute('aria-pressed', 'false');
     sessionStorage.removeItem('gx-pane');
@@ -1964,7 +1972,7 @@
     // Dokument vor dem Umbau sichern (die Hauptansicht liest daraus)
     const srcDoc = src || document.cloneNode(true);
     viewA = createView(true);
-    activeView = viewA;
+    setActive(viewA);
 
     // Obere Leiste: nur Einstellungen, die für beide Seiten gelten
     const seg = modeSeg(viewA);
@@ -2065,12 +2073,12 @@
       if (viewA.root.contains(mark) && c.file) history.replaceState(history.state, '', lawBaseOf(viewA) + c.file + (c.hash ? '#' + c.hash : ''));
     });
 
-    // Tastatur: / sucht (immer links), ←/→ blättert in der zuletzt benutzten Ansicht
+    // Tastatur: / sucht und ←/→ blättert in der zuletzt benutzten Ansicht
     document.addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       const v = activeView || viewA;
-      if (e.key === '/' && !typing) { e.preventDefault(); viewA.input.focus(); viewA.input.select(); }
+      if (e.key === '/' && !typing) { e.preventDefault(); v.input.focus(); v.input.select(); }
       else if (e.key === 'Escape') { document.activeElement.blur && document.activeElement.blur(); closePop(); }
       else if (!typing && e.key === 'ArrowLeft' && v.prevTarget) { e.preventDefault(); MODE(v) === 'gesetz' ? v.keyJump(v.prevTarget) : v.go(v.prevTarget); }
       else if (!typing && e.key === 'ArrowRight' && v.nextTarget) { e.preventDefault(); MODE(v) === 'gesetz' ? v.keyJump(v.nextTarget) : v.go(v.nextTarget); }
@@ -2081,7 +2089,7 @@
 
     // Rechte Ansicht wiederherstellen, falls sie offen war
     const savedPane = sessionStorage.getItem('gx-pane');
-    if (savedPane != null) { openSplit(savedPane || null, true); activeView = viewA; }
+    if (savedPane != null) { openSplit(savedPane || null, true); setActive(viewA); }
   }
 
   function optionsButton(rerender) {
@@ -2158,7 +2166,7 @@
     ],
     norm: [
       { title: 'Drei Ansichten', text: '„Norm“ zeigt nur die aufgerufene Norm, „Abschnitt“ alle Normen der Gliederungseinheit und „Gesamt“ das ganze Gesetz untereinander.', at: () => [...document.querySelectorAll('.gx-seg')].filter(x => x.offsetWidth) },
-      { title: 'Parallelansicht', text: 'Öffnet rechts ein zweites Fenster. Ein anderes Gesetz holst du über die Suche dorthin: zB „253 zpo“ eingeben und mit ' + ALT + ' + Enter bestätigen. Jede Seite hat ihren eigenen Umschalter für die drei Ansichten. Ein weiterer Klick schließt es wieder.', at: () => [document.querySelector('.gx-splitbtn')] },
+      { title: 'Parallelansicht', text: 'Öffnet rechts ein zweites Fenster. Dort kannst du zB ein anderes Gesetz aufrufen. Jede Seite hat ihre eigene Suche und ihren eigenen Umschalter für die drei Ansichten. Ein weiterer Klick schließt es wieder.', at: () => [document.querySelector('.gx-splitbtn')] },
       { title: 'Tastatursteuerung', text: 'Die Pfeiltasten kannst du hier gleich ausprobieren.', at: () => [document.querySelector('.gx-view-a .gx-col')], inside: true, keys: true,
         extra: () => MODE(viewA) === 'norm' ? [keyRow(['←', '→'], 'vorige / nächste Norm'), keyRow(['/'], 'Suche')]
           : [keyRow(['↑', '↓'], 'vorige / nächste Norm'), keyRow(['←', '→'], 'voriger / nächster Abschnitt'), keyRow(['/'], 'Suche')] }
@@ -2297,7 +2305,7 @@
     applyTheme();
     document.head.append(el('style', { text: CSS }));
     viewA = createView(true); // nur das Suchfeld der Ansicht wird gebraucht
-    activeView = viewA;
+    setActive(viewA);
     const form = viewA.input.closest('form');
 
     // Gesetz öffnen: erste Norm laut Inhaltsverzeichnis. Die Adresse wird schon beim Zeigen ermittelt,
@@ -2603,6 +2611,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-cbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;height:56px;padding:0 16px;border-bottom:1px solid var(--line);flex-shrink:0}
 .gx-cside{display:flex;align-items:center;gap:4px;min-width:0}
 .gx-cr{justify-content:flex-end}
+.gx-split .gx-search{max-width:220px}.gx-split .gx-view:not(.gx-active) .gx-search kbd{display:none}
 .gx-vlaw{display:block;font-weight:600;font-size:15px;color:var(--head)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50vw}
 .gx-vlaw:hover{text-decoration:underline}
 .gx-search{margin:0;width:100%;max-width:320px;display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border:1px solid var(--fieldline);border-radius:8px;background:var(--field);color:var(--faint)}
