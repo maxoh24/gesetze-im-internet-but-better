@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.5.2 (24.12.2026)
+**Fehlerbehebungen**
+- Das Suchfeld der Einzelansicht hat eine feste Breite und bleibt am rechten Rand, egal wie breit das Fenster ist.
+- Der Scrollbalken geht oben bis zur Linie durch, und sein Griff ist in langen Gesetzen größer und leichter zu fassen.
+
 ## 1.5.1 (24.12.2026)
 - Startseite: Die Übersicht der Features ist kürzer und gleichmäßiger gesetzt, der Nachtmodus steht jetzt eigens darin.
 - Der Hinweis nach einem Update nennt die wichtigsten Neuerungen von 1.5 übersichtlicher.
