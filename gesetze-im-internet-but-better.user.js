@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.3
+// @version      1.5.4
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.4', neu: [] },
     { v: '1.5.3', neu: [] },
     { v: '1.5.2', neu: [] },
     { v: '1.5.1', neu: [] },
@@ -1410,7 +1411,8 @@
     const wKey = isMain ? 'gx-nav-w' : 'gx-nav2-w';
     const hKey = isMain ? 'gx-nav-hidden' : 'gx-nav2-hidden';
     v.crumb = el('div', { class: 'gx-crumb' });
-    v.toc = el('div', { class: 'gx-toc', text: '…' });
+    // Pfad klebt im Verzeichnis oben, damit dessen Scrollbalken bis zur Linie hinaufreicht
+    v.toc = el('div', { class: 'gx-toc' }, v.crumb, '…');
     v.root = el('section', { class: 'gx-view' + (isMain ? ' gx-view-a' : ' gx-view-b') });
     const w = parseInt(store(wKey), 10);
     if (store(hKey) === '1') v.root.classList.add('gx-nav-hidden');
@@ -1419,7 +1421,7 @@
     const g = grip(isMain ? 'gx-grip' : 'gx-grip gx-grip-l', setNav, ev => Math.max(200, Math.min(v.root.getBoundingClientRect().width - 380, Math.round(isMain
       ? ev.clientX - v.root.getBoundingClientRect().left
       : v.root.getBoundingClientRect().right - ev.clientX))), wKey);
-    v.nav = el('nav', { class: 'gx-nav', 'aria-label': 'Inhaltsverzeichnis' }, g, v.crumb, v.toc);
+    v.nav = el('nav', { class: 'gx-nav', 'aria-label': 'Inhaltsverzeichnis' }, g, v.toc);
     if (w >= 200) setNav(w);
     v.stream = el('div', { class: 'gx-stream' });
     v.main = el('div', { class: 'gx-main' }, v.stream);
@@ -1646,8 +1648,8 @@
     v.showRow = (toc, row) => {
       const err = () => {
         if (!row.isConnected || !toc.clientHeight) return null;
-        const tr = toc.getBoundingClientRect(), rr = row.getBoundingClientRect();
-        return rr.top < tr.top || rr.bottom > tr.bottom ? rr.top - tr.top - toc.clientHeight / 3 : 0;
+        const tr = toc.getBoundingClientRect(), rr = row.getBoundingClientRect(), top = tr.top + v.crumb.offsetHeight;
+        return rr.top < top || rr.bottom > tr.bottom ? rr.top - top - toc.clientHeight / 3 : 0;
       };
       const e = err(); if (e) toc.scrollTop += e;
       settle('toc', toc, err);
@@ -1730,7 +1732,7 @@
 
       let d;
       try { d = await loadToc(N.slug); } catch (e) {
-        v.toc.replaceChildren(el('a', { class: 'gx-n', href: '/' + N.slug + '/index.html', text: 'Inhaltsverzeichnis öffnen' }));
+        v.toc.replaceChildren(v.crumb, el('a', { class: 'gx-n', href: '/' + N.slug + '/index.html', text: 'Inhaltsverzeichnis öffnen' }));
         return;
       }
       if (id !== v.loadId) return;
@@ -1764,6 +1766,7 @@
         rows[idx] = node;
         toc.append(node);
       });
+      toc.prepend(v.crumb);
       v.toc.replaceWith(toc); v.toc = toc;
       // Im Gesetz-Modus: Verzeichnis, Pfad und Pfeile der Norm anpassen, die gerade oben steht
       v.syncToc = file => {
@@ -2644,9 +2647,9 @@
 
   const CSS = SWITCH_CSS + `
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
-:root{--star:#f0b400;--clock:#1a9a8a;--page:#fff;--ink:#333;--head:#1b1b19;--mute:#6b6b66;--faint:#888;--line:#ecebe6;--field:#f7f7f4;--fieldline:#e2e1dc;
+:root{--thumb:#8f8f8b;--sbup:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M3.5 9.5h8l-4-4.5z' fill='%238f8f8b'/%3E%3C/svg%3E");--sbdown:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M3.5 5.5h8l-4 4.5z' fill='%238f8f8b'/%3E%3C/svg%3E");--star:#f0b400;--clock:#1a9a8a;--page:#fff;--ink:#333;--head:#1b1b19;--mute:#6b6b66;--faint:#888;--line:#ecebe6;--field:#f7f7f4;--fieldline:#e2e1dc;
 --box:#f4f6fa;--boxline:#dfe5ef;--link:#1e40af;--ul:rgba(30,64,175,.6);--hl:#e6ecf7;--hlt:#fdf0b6;--dash:var(--faint);--shadow:rgba(0,0,0,.12);color-scheme:light}
-:root[data-gx-theme="dark"]{--star:#e6b93f;--clock:#5fbfae;--page:#1e1b17;--ink:#d3c9bb;--head:#e8dfd1;--mute:#a89d8f;--faint:#958a7c;--line:#2f2a24;--field:#27231e;--fieldline:#37312a;
+:root[data-gx-theme="dark"]{--thumb:#6f665a;--sbup:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M3.5 9.5h8l-4-4.5z' fill='%238f8577'/%3E%3C/svg%3E");--sbdown:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M3.5 5.5h8l-4 4.5z' fill='%238f8577'/%3E%3C/svg%3E");--star:#e6b93f;--clock:#5fbfae;--page:#1e1b17;--ink:#d3c9bb;--head:#e8dfd1;--mute:#a89d8f;--faint:#958a7c;--line:#2f2a24;--field:#27231e;--fieldline:#37312a;
 --box:#27231e;--boxline:#37312a;--link:#8fb4e8;--ul:#8fb4e8;--hl:#332e27;--hlt:#5c4b1e;--dash:#e0b45c;--shadow:rgba(0,0,0,.5);color-scheme:dark}
 [data-gx-theme="dark"] .gx-switch{background:var(--field);border-color:var(--fieldline);color:var(--ink)}
 [data-gx-theme="dark"] .gx-switch[aria-checked="true"] .gx-switch-k{background:var(--link)}
@@ -2703,8 +2706,8 @@ body.gx{overflow:hidden}
 .gx-knob span{display:block;box-sizing:border-box;width:6px;height:72px;border-radius:3px;background:var(--boxline);border:1px solid var(--fieldline)}
 .gx-knob:hover span,.gx-resizing .gx-knob:active span{background:var(--faint)}
 .gx-resizing{cursor:col-resize;user-select:none}
-.gx-crumb{padding:18px 20px 8px 28px;font-size:12px;color:var(--mute);line-height:1.5}
-.gx-view-b .gx-crumb{padding:18px 28px 8px 20px}
+.gx-crumb{position:sticky;top:0;z-index:1;background:var(--page);margin:0 -16px 0 -28px;padding:18px 20px 8px 28px;font-size:12px;color:var(--mute);line-height:1.5}
+.gx-view-b .gx-crumb{margin:0 -28px 0 -16px;padding:18px 28px 8px 20px}
 .gx-toc{flex:1;min-height:0;overflow-y:auto;padding:0 16px 24px 28px;overscroll-behavior:contain}
 .gx-view-b .gx-toc{padding:0 28px 24px 16px}
 .gx-g{content-visibility:auto;contain-intrinsic-size:auto 36px;display:block;font-size:12.5px;color:var(--head)!important;font-weight:700;line-height:1.4;margin:16px -8px 4px;padding:3px 8px;border-radius:5px;text-wrap:pretty}
@@ -2795,6 +2798,11 @@ a.gx-g:hover{text-decoration:underline}
 .gx-gnav.gx-off{opacity:.3;pointer-events:none}
 .gx-mainwrap{flex:1;min-height:0;position:relative}
 .gx-main{contain:strict;scrollbar-gutter:stable;position:absolute;inset:0;overflow-y:auto;padding:0 0 40px;overscroll-behavior:contain}
+/* Scrollbalken mit Pfeilen oben und unten, auf jedem System gleich (Firefox behält seine eigenen) */
+.gx-main::-webkit-scrollbar,.gx-toc::-webkit-scrollbar,.gx-home::-webkit-scrollbar{width:15px}.gx-main::-webkit-scrollbar-track,.gx-toc::-webkit-scrollbar-track,.gx-home::-webkit-scrollbar-track{background:var(--page)}
+.gx-main::-webkit-scrollbar-thumb,.gx-toc::-webkit-scrollbar-thumb,.gx-home::-webkit-scrollbar-thumb{min-height:18px;border:3px solid transparent;border-radius:8px;background:var(--thumb) content-box}.gx-main::-webkit-scrollbar-thumb:hover,.gx-toc::-webkit-scrollbar-thumb:hover,.gx-home::-webkit-scrollbar-thumb:hover{background-color:var(--mute)}
+.gx-main::-webkit-scrollbar-button:vertical,.gx-toc::-webkit-scrollbar-button:vertical,.gx-home::-webkit-scrollbar-button:vertical{height:16px;background:var(--sbup) center/15px no-repeat}.gx-main::-webkit-scrollbar-button:vertical:increment,.gx-toc::-webkit-scrollbar-button:vertical:increment,.gx-home::-webkit-scrollbar-button:vertical:increment{background-image:var(--sbdown)}
+.gx-main::-webkit-scrollbar-button:vertical:start:increment,.gx-toc::-webkit-scrollbar-button:vertical:start:increment,.gx-home::-webkit-scrollbar-button:vertical:start:increment,.gx-main::-webkit-scrollbar-button:vertical:end:decrement,.gx-toc::-webkit-scrollbar-button:vertical:end:decrement,.gx-home::-webkit-scrollbar-button:vertical:end:decrement{display:none}
 .gx-bars{position:sticky;top:0;z-index:3;background:var(--page)}
 .gx-stream{box-sizing:border-box;max-width:840px;padding:12px 40px 0;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 /* Normkästen */
