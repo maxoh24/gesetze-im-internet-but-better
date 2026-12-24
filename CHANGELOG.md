@@ -1,7 +1,8 @@
 # Änderungen
 
-## Noch nicht veröffentlicht
-- Startseite: Die Texte unter „Features“ sind kürzer und im Blocksatz.
+## 1.5.1 (24.12.2026)
+- Startseite: Die Übersicht der Features ist kürzer und gleichmäßiger gesetzt, der Nachtmodus steht jetzt eigens darin.
+- Der Hinweis nach einem Update nennt die wichtigsten Neuerungen von 1.5 übersichtlicher.
 
 ## 1.5.0 (24.12.2026)
 **Neu**

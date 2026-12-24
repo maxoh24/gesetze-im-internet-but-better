@@ -5,7 +5,7 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 
 **Es handelt sich weiterhin um die Website gesetze-im-internet.de! Das Skript ändert nur, wie sie im Browser dargestellt wird!**
 
-> **Neu in 1.5.0:** Eine Startseite mit Suche, Favoriten und Verlauf, eine aufgeräumte Leiste, eine eigene Suche auf jeder Seite der Parallelansicht und eine kurze Einführung über das „?“. Alle Änderungen: [CHANGELOG](CHANGELOG.md)
+> **Neu in 1.5:** Eine Startseite mit Suche, Favoriten und Verlauf, eine aufgeräumte Leiste, eine eigene Suche auf jeder Seite der Parallelansicht und eine kurze Einführung über das „?“. Alle Änderungen: [CHANGELOG](CHANGELOG.md)
 
 ## Features
 
