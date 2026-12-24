@@ -1385,23 +1385,25 @@
     v.toc = el('div', { class: 'gx-toc', text: '…' });
     v.root = el('section', { class: 'gx-view' + (isMain ? ' gx-view-a' : ' gx-view-b') });
     const w = parseInt(store(wKey), 10);
-    if (w >= 200) v.root.style.setProperty('--navw', w + 'px');
     if (store(hKey) === '1') v.root.classList.add('gx-nav-hidden');
     // Links: Inhaltsverzeichnis links, Griff an dessen rechtem Rand. Rechts: gespiegelt.
-    const g = grip(isMain ? 'gx-grip' : 'gx-grip gx-grip-l', v.root, '--navw', ev => Math.max(200, Math.min(v.root.getBoundingClientRect().width - 380, Math.round(isMain
+    const setNav = x => { v.nav.style.width = 'min(' + x + 'px,calc(100% - 380px))'; };
+    const g = grip(isMain ? 'gx-grip' : 'gx-grip gx-grip-l', setNav, ev => Math.max(200, Math.min(v.root.getBoundingClientRect().width - 380, Math.round(isMain
       ? ev.clientX - v.root.getBoundingClientRect().left
       : v.root.getBoundingClientRect().right - ev.clientX))), wKey);
     v.nav = el('nav', { class: 'gx-nav', 'aria-label': 'Inhaltsverzeichnis' }, g, v.crumb, v.toc);
+    if (w >= 200) setNav(w);
     v.stream = el('div', { class: 'gx-stream' });
     v.main = el('div', { class: 'gx-main' }, v.stream);
     v.mainWrap = el('div', { class: 'gx-mainwrap' }, v.main);
     v.toggleNav = () => {
       store(hKey, v.root.classList.toggle('gx-nav-hidden') ? '1' : '0');
+      const cur = v.toc.querySelector('.gx-cur'); if (cur) v.showRow(v.toc, cur);
     };
 
     // Kopf über den Normen: Inhaltsverzeichnis · Gesetz (mittig) · Suche – rechts gespiegelt
     v.lawEl = el('a', { class: 'gx-vlaw', href: '#' });
-    v.input = el('input', { 'aria-label': 'Norm springen oder im Gesetz suchen', placeholder: 'Paragraph, Gesetz oder Stichwort', spellcheck: 'false', autocomplete: 'off' });
+    v.input = el('input', { 'aria-label': 'Paragraph, Gesetz oder Stichwort', title: HOME ? null : 'Paragraph, Gesetz oder Stichwort', placeholder: HOME ? 'Paragraph, Gesetz oder Stichwort' : null, spellcheck: 'false', autocomplete: 'off' });
     // Stern: Gesetz als Favorit für die Startseite
     v.star = el('button', { type: 'button', class: 'gx-star', onclick: () => {
       if (!v.N) return;
@@ -1516,7 +1518,10 @@
     v.col = el('div', { class: 'gx-col' }, v.cbar, v.mbar, v.gbar, v.mainWrap);
 
     if (!isMain) {
-      v.root.append(grip('gx-pgrip', document.documentElement, '--pane', ev => Math.max(420, Math.min(innerWidth - 420, Math.round(innerWidth - ev.clientX))), 'gx-pane-w'));
+      const setPane = x => { v.root.style.flexBasis = x + 'px'; };
+      const paneW = parseInt(store('gx-pane-w'), 10);
+      if (paneW >= 420) setPane(paneW);
+      v.root.append(grip('gx-pgrip', setPane, ev => Math.max(420, Math.min(innerWidth - 420, Math.round(innerWidth - ev.clientX))), 'gx-pane-w'));
       v.mainWrap.append(el('p', { class: 'gx-phint gx-empty', text: 'Norm eingeben (zB „253 zpo“), in einer Vorschau auf „Daneben öffnen“ klicken oder einen Verweis mit ⌥ anklicken.' }));
       // Alle Links in der rechten Ansicht bleiben in der rechten Ansicht
       v.root.addEventListener('click', e => {
@@ -1551,6 +1556,34 @@
       const t = v.focus && v.article.contains(v.focus) ? v.focus : v.article;
       const off = t === v.article ? 16 : Math.round(v.main.clientHeight / 3);
       v.main.scrollTop = Math.max(0, t.getBoundingClientRect().top - v.main.getBoundingClientRect().top + v.main.scrollTop - off);
+      settle('main', v.main, () => (v.userScrolled || !t.isConnected ? null : t.getBoundingClientRect().top - v.main.getBoundingClientRect().top - off));
+    };
+    // Außerhalb des Fensters kennt der Browser Höhen nur geschätzt. Nach einem Sprung deshalb einige Bilder lang nachstellen,
+    // bis die Zielstelle ruhig liegt. err liefert die Abweichung in px (null = abbrechen).
+    const settling = {};
+    const settle = (key, box, err) => {
+      const id = settling[key] = (settling[key] || 0) + 1;
+      let left = 30, calm = 0;
+      const step = () => {
+        if (settling[key] !== id || !left--) return;
+        const e = err();
+        if (e === null) return;
+        const before = box.scrollTop;
+        if (Math.abs(e) > 1) box.scrollTop += e;
+        calm = Math.abs(box.scrollTop - before) < 1 ? calm + 1 : 0; // auch am Anfang und Ende des Gesetzes ist Schluss
+        if (calm < 4) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    // Zeile im Verzeichnis ins obere Drittel holen, sofern sie nicht schon zu sehen ist
+    v.showRow = (toc, row) => {
+      const err = () => {
+        if (!row.isConnected || !toc.clientHeight) return null;
+        const tr = toc.getBoundingClientRect(), rr = row.getBoundingClientRect();
+        return rr.top < tr.top || rr.bottom > tr.bottom ? rr.top - tr.top - toc.clientHeight / 3 : 0;
+      };
+      const e = err(); if (e) toc.scrollTop += e;
+      settle('toc', toc, err);
     };
 
     // oberste sichtbare Norm im Strom
@@ -1569,7 +1602,10 @@
         // im Gesamtmodus die Abschnittsüberschrift über der Norm mit zeigen
         let h = inStream.previousElementSibling, first = null;
         while (h && h.classList.contains('gx-ghead')) { first = h; h = h.previousElementSibling; }
-        if (first) v.main.scrollTop += first.getBoundingClientRect().top - v.main.getBoundingClientRect().top - 16;
+        if (!first) return;
+        const err = () => (v.userScrolled || !first.isConnected ? null : first.getBoundingClientRect().top - v.main.getBoundingClientRect().top - 16);
+        v.main.scrollTop += err() || 0;
+        settle('main', v.main, err);
       });
     };
 
@@ -1665,8 +1701,7 @@
         v.syncedFile = file;
         rows.forEach(r => { if (r.classList.contains('gx-cur')) { r.classList.remove('gx-cur'); r.removeAttribute('aria-current'); } });
         rows[k].classList.add('gx-cur'); rows[k].setAttribute('aria-current', 'page');
-        const tr = toc.getBoundingClientRect(), rr = rows[k].getBoundingClientRect();
-        if (rr.top < tr.top || rr.bottom > tr.bottom) toc.scrollTop += rr.top - tr.top - toc.clientHeight / 3;
+        v.showRow(toc, rows[k]);
         const st = [];
         for (let j = 0; j < k; j++) if (d[j].h != null) {
           const kk = kindOf(d[j].h);
@@ -1725,7 +1760,7 @@
         rows[curIdx].classList.add('gx-cur'); rows[curIdx].setAttribute('aria-current', 'page');
         focusEl = rows[curIdx];
       }
-      if (focusEl) toc.scrollTop = focusEl.offsetTop - toc.offsetTop - toc.clientHeight / 3;
+      if (focusEl) { toc.scrollTop = focusEl.offsetTop - toc.offsetTop - toc.clientHeight / 3; v.showRow(toc, focusEl); }
 
       if (mode === 'abschnitt') {
         let i = ga - 1; while (i >= 0 && d[i].h != null) i--;
@@ -1859,6 +1894,7 @@
     const spy = () => {
       raf = 0;
       if (id !== v.loadId) { v.main.removeEventListener('scroll', onScroll); return; }
+      if (document.body.classList.contains('gx-resizing')) return; // beim Ziehen der Breite nicht mitrechnen
       const top = v.main.getBoundingClientRect().top + 90;
       let lo = 0, hi = secs.length - 1;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (secs[mid].getBoundingClientRect().bottom < top) lo = mid + 1; else hi = mid; }
@@ -1870,7 +1906,7 @@
 
   // Umschalter Norm / Abschnitt / Gesamtansicht für eine Ansicht
   function modeSeg(v) {
-    const defs = [['norm', 'Norm', 'Nur die aufgerufene Norm'], ['abschnitt', 'Abschnitt', 'Alle Normen der Gliederungseinheit'], ['gesetz', 'Gesamtansicht', 'Das ganze Gesetz untereinander']];
+    const defs = [['norm', 'Norm', 'Nur die aufgerufene Norm'], ['abschnitt', 'Abschnitt', 'Alle Normen der Gliederungseinheit'], ['gesetz', 'Gesamt', 'Das ganze Gesetz untereinander']];
     const btns = defs.map(([m, text, title]) => el('button', { type: 'button', title, text, onclick: () => {
       if (m === MODE(v)) return;
       store(modeKey(v), m);
@@ -1885,6 +1921,7 @@
 
   function openSplit(url, restoring) {
     if (!viewB) {
+      if (!restoring) store('gx-nav2-hidden', '1'); // Verzeichnis rechts erst auf Wunsch einblenden
       viewB = createView(false);
       document.querySelector('.gx-views').append(viewB.root);
       document.body.classList.add('gx-split');
@@ -1912,8 +1949,6 @@
     document.documentElement.lang = 'de';
     applyTheme();
     document.head.append(el('style', { text: CSS }));
-    const paneW = parseInt(store('gx-pane-w'), 10);
-    if (paneW >= 420) document.documentElement.style.setProperty('--pane', paneW + 'px');
 
     // Dokument vor dem Umbau sichern (die Hauptansicht liest daraus)
     const srcDoc = src || document.cloneNode(true);
@@ -2111,7 +2146,7 @@
       { title: 'Optionen', text: 'Hier findest du weitere Einstellungen, zB zu Legaldefinitionen und zum Kopieren von Zitaten.', at: optParts, gap: 2, enter: () => showOpts(true), leave: () => showOpts(false) }
     ],
     norm: [
-      { title: 'Drei Ansichten', text: '„Norm“ zeigt nur die aufgerufene Norm, „Abschnitt“ alle Normen der Gliederungseinheit und „Gesamtansicht“ das ganze Gesetz untereinander.', at: () => [...document.querySelectorAll('.gx-seg')].filter(x => x.offsetWidth) },
+      { title: 'Drei Ansichten', text: '„Norm“ zeigt nur die aufgerufene Norm, „Abschnitt“ alle Normen der Gliederungseinheit und „Gesamt“ das ganze Gesetz untereinander.', at: () => [...document.querySelectorAll('.gx-seg')].filter(x => x.offsetWidth) },
       { title: 'Parallelansicht', text: 'Öffnet rechts ein zweites Fenster, zB für ein anderes Gesetz. Jede Seite hat dann ihren eigenen Umschalter für die drei Ansichten. Ein weiterer Klick schließt es wieder.', at: () => [document.querySelector('.gx-splitbtn')] },
       { title: 'Tastatursteuerung', text: 'Die Pfeiltasten kannst du hier gleich ausprobieren.', at: () => [document.querySelector('.gx-view-a .gx-col')], inside: true, keys: true,
         extra: () => MODE(viewA) === 'norm' ? [keyRow(['←', '→'], 'vorige / nächste Norm'), keyRow(['/'], 'Suche')]
@@ -2364,21 +2399,24 @@
   }
 
   // Ziehgriff für Spaltenbreiten
-  function grip(cls, target, cssVar, calc, key) {
-    const h = el('div', { class: cls, title: 'Breite ziehen', 'aria-hidden': 'true' }, el('span'));
+  function grip(cls, apply, calc, key) {
+    const h = el('div', { class: 'gx-knob ' + cls, title: 'Breite ziehen', 'aria-hidden': 'true' }, el('span'));
     h.addEventListener('pointerdown', e => {
       e.preventDefault();
       h.setPointerCapture(e.pointerId);
       document.body.classList.add('gx-resizing');
-      let raf = 0, last = null;
-      const move = ev => { last = ev; if (!raf) raf = requestAnimationFrame(() => { raf = 0; target.style.setProperty(cssVar, calc(last) + 'px'); }); };
+      let raf = 0, last = null, val = null;
+      const step = () => { raf = 0; const x = calc(last); if (x !== val) { val = x; apply(x); } };
+      const move = ev => { last = ev; if (!raf) raf = requestAnimationFrame(step); };
       const up = () => {
         h.removeEventListener('pointermove', move);
+        h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+        if (raf) { cancelAnimationFrame(raf); step(); }
         document.body.classList.remove('gx-resizing');
-        store(key, parseInt(target.style.getPropertyValue(cssVar), 10));
+        if (val != null) store(key, val);
       };
       h.addEventListener('pointermove', move);
-      h.addEventListener('pointerup', up, { once: true });
+      h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
     });
     return h;
   }
@@ -2484,7 +2522,7 @@
   const CSS = SWITCH_CSS + `
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
 :root{--page:#fff;--ink:#333;--head:#1b1b19;--mute:#6b6b66;--faint:#888;--line:#ecebe6;--field:#f7f7f4;--fieldline:#e2e1dc;
---box:#f4f6fa;--boxline:#dfe5ef;--link:#1e40af;--ul:rgba(30,64,175,.6);--hl:#e6ecf7;--hlt:#fdf0b6;--dash:var(--faint);--shadow:rgba(0,0,0,.12);--pane:50vw;color-scheme:light}
+--box:#f4f6fa;--boxline:#dfe5ef;--link:#1e40af;--ul:rgba(30,64,175,.6);--hl:#e6ecf7;--hlt:#fdf0b6;--dash:var(--faint);--shadow:rgba(0,0,0,.12);color-scheme:light}
 :root[data-gx-theme="dark"]{--page:#1e1b17;--ink:#d3c9bb;--head:#e8dfd1;--mute:#a89d8f;--faint:#958a7c;--line:#2f2a24;--field:#27231e;--fieldline:#37312a;
 --box:#27231e;--boxline:#37312a;--link:#8fb4e8;--ul:#8fb4e8;--hl:#332e27;--hlt:#5c4b1e;--dash:#e0b45c;--shadow:rgba(0,0,0,.5);color-scheme:dark}
 [data-gx-theme="dark"] .gx-switch{background:var(--field);border-color:var(--fieldline);color:var(--ink)}
@@ -2504,9 +2542,11 @@ body.gx{overflow:hidden}
 .gx-seg button+button{border-left:1px solid var(--fieldline)}
 .gx-seg button[aria-pressed="true"]{background:var(--box);color:var(--head)}
 /* Parallelansicht: Kürzel statt des vollen Namens, damit die Suche Platz hat */
-.gx-split .gx-vlaw{font-size:0}.gx-split .gx-vlaw::after{content:attr(data-short);font-size:15px}.gx-split .gx-search kbd{display:none}
-.gx-mbar{display:none;justify-content:center;padding:10px 16px 0;flex-shrink:0}.gx-split .gx-mbar{display:flex}.gx-split .gx-view-b:not(.gx-has) .gx-mbar,.gx-split .gx-head .gx-seg{display:none}
-.gx-mbar .gx-seg{height:30px}.gx-mbar .gx-seg button{font-size:12.5px;padding:0 12px}
+.gx-split .gx-vlaw{font-size:0}.gx-split .gx-vlaw::after{content:attr(data-short);font-size:15px}
+.gx-mbar{display:none;justify-content:center;padding:8px 16px 0;flex-shrink:0}.gx-split .gx-mbar{display:flex}.gx-split .gx-view-b:not(.gx-has) .gx-mbar,.gx-split .gx-head .gx-seg{display:none}
+.gx-mbar .gx-seg{height:15px;border-radius:4px;overflow:visible}
+.gx-mbar .gx-seg button{position:relative;font-size:10.5px;line-height:13px;padding:0 9px}.gx-mbar .gx-seg button::after{content:'';position:absolute;inset:-6px 0}
+.gx-mbar .gx-seg button:first-child{border-radius:3px 0 0 3px}.gx-mbar .gx-seg button:last-child{border-radius:0 3px 3px 0}
 .gx-hbtn{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--fieldline);border-radius:8px;background:var(--page);font:inherit;font-size:13px;font-weight:500;color:var(--mute);cursor:pointer;white-space:nowrap}
 .gx-hbtn:hover{color:var(--head)}
 .gx-optwrap{position:relative}.gx-optbtn{padding:0 9px}
@@ -2521,30 +2561,28 @@ body.gx{overflow:hidden}
 .gx-head .gx-switch{position:static;height:34px;box-shadow:none;border-radius:8px;padding:0 10px 0 12px;background:var(--page)}
 /* Ansichten */
 .gx-views{display:flex;height:calc(100vh - 52px)}
-.gx-view{--navw:260px;flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
-.gx-view-b{flex:0 0 var(--pane);max-width:calc(100vw - 420px);border-left:1px solid var(--fieldline)}
+.gx-view{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.gx-view-b{flex:0 0 50vw;max-width:calc(100vw - 420px);border-left:1px solid var(--fieldline)}
 .gx-vbody{flex:1;min-height:0;display:flex}
 .gx-view-b .gx-vbody{flex-direction:row-reverse}
-.gx-nav{width:min(var(--navw),calc(100% - 380px));flex-shrink:0;border-right:1px solid var(--line);position:relative;display:flex;flex-direction:column;font-size:13px;background:var(--page)}
+.gx-nav{width:min(260px,calc(100% - 380px));flex-shrink:0;border-right:1px solid var(--line);position:relative;display:flex;flex-direction:column;font-size:13px;background:var(--page)}
 .gx-view-b .gx-nav{border-right:0;border-left:1px solid var(--line)}
 .gx-view.gx-nav-hidden .gx-nav{display:none}
-.gx-grip{position:absolute;top:0;right:-9px;bottom:0;width:18px;cursor:col-resize;display:flex;align-items:center;justify-content:center;z-index:3;touch-action:none}
-.gx-grip-l{right:auto;left:-9px}
-.gx-grip span{width:4px;height:40px;border-radius:2px;background:var(--fieldline)}
-.gx-grip:hover span{background:var(--faint)}
-.gx-pgrip{position:absolute;top:0;left:-10px;bottom:0;width:19px;cursor:col-resize;display:flex;align-items:center;justify-content:center;z-index:4;touch-action:none}
-.gx-pgrip span{background:var(--boxline);border:1px solid var(--fieldline);width:6px;height:48px;border-radius:3px}
-.gx-pgrip:hover span,.gx-resizing .gx-pgrip span{background:var(--faint)}
+/* Griffe: nur am sichtbaren Knubbel ziehen, damit der Scrollbalken daneben frei bleibt; die Greiffläche ragt vom Scrollbalken weg */
+.gx-knob{position:absolute;top:50%;margin-top:-24px;height:48px;width:16px;cursor:col-resize;z-index:4;touch-action:none}
+.gx-grip{right:-13px}.gx-grip-l,.gx-pgrip{right:auto;left:-4px}
+.gx-knob span{display:block;box-sizing:border-box;width:6px;height:48px;border-radius:3px;background:var(--boxline);border:1px solid var(--fieldline)}
+.gx-knob:hover span,.gx-resizing .gx-knob:active span{background:var(--faint)}
 .gx-resizing{cursor:col-resize;user-select:none}
 .gx-crumb{padding:18px 20px 8px 28px;font-size:12px;color:var(--mute);line-height:1.5}
 .gx-view-b .gx-crumb{padding:18px 28px 8px 20px}
 .gx-toc{flex:1;min-height:0;overflow-y:auto;padding:0 16px 24px 28px;overscroll-behavior:contain}
 .gx-view-b .gx-toc{padding:0 28px 24px 16px}
-.gx-g{display:block;font-size:12.5px;color:var(--head)!important;font-weight:700;line-height:1.4;margin:16px -8px 4px;padding:3px 8px;border-radius:5px;text-wrap:pretty}
+.gx-g{content-visibility:auto;contain-intrinsic-size:auto 36px;display:block;font-size:12.5px;color:var(--head)!important;font-weight:700;line-height:1.4;margin:16px -8px 4px;padding:3px 8px;border-radius:5px;text-wrap:pretty}
 .gx-g.gx-l1{font-size:13.5px}
 a.gx-g:hover{text-decoration:underline}
 .gx-g.gx-gcur{background:var(--hl)}
-.gx-n{display:block;color:var(--ink)!important;opacity:.85;padding:5px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gx-n{content-visibility:auto;contain-intrinsic-size:auto 26px;display:block;color:var(--ink)!important;opacity:.85;padding:5px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gx-n:hover{opacity:1}
 .gx-no{font-weight:600;margin-right:.55em;font-variant-numeric:tabular-nums}
 .gx-n.gx-in{opacity:1}
@@ -2559,7 +2597,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-search{margin:0;width:100%;max-width:320px;display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border:1px solid var(--fieldline);border-radius:8px;background:var(--field);color:var(--faint)}
 .gx-search:focus-within{border-color:var(--ul)}
 .gx-search input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:14px;color:var(--head);outline:none}
-.gx-search{position:relative}.gx-search input:placeholder-shown{text-overflow:ellipsis}
+.gx-search{position:relative}
 .gx-sres{position:absolute;top:calc(100% + 6px);left:0;z-index:45;width:520px;max-width:calc(100vw - 40px);max-height:70vh;overflow-y:auto;background:var(--page);border:1px solid var(--fieldline);border-radius:8px;box-shadow:0 8px 28px var(--shadow);padding:4px 0;cursor:default}
 .gx-sres-r{left:auto;right:0}
 .gx-shead{padding:8px 14px 6px;font-size:12px;color:var(--mute)}.gx-shead2{border-top:1px solid var(--line);margin-top:4px}
@@ -2622,7 +2660,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-gnav:hover{border-color:var(--ul)}
 .gx-gnav.gx-off{opacity:.3;pointer-events:none}
 .gx-mainwrap{flex:1;min-height:0;position:relative}
-.gx-main{position:absolute;inset:0;overflow-y:auto;padding:12px 40px 40px;overscroll-behavior:contain}
+.gx-main{contain:strict;position:absolute;inset:0;overflow-y:auto;padding:12px 40px 40px;overscroll-behavior:contain}
 .gx-stream{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 /* Normkästen */
 .gx-art{background:var(--box);border:1px solid var(--boxline);border-radius:6px;padding:16px 26px 18px;font-family:Verdana,Geneva,sans-serif;color:var(--ink)}
@@ -2631,7 +2669,7 @@ a.gx-g:hover{text-decoration:underline}
 
 .gx-text{font-size:13px;line-height:16.9px;display:flex;flex-direction:column;gap:13px}
 .gx-loading{color:var(--faint)}
-.gx-ghead{text-align:center;margin:18px 0 2px;color:var(--head);font-weight:600;display:flex;flex-direction:column;gap:2px;text-wrap:pretty}.gx-ghead .gx-ghk{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.gx-ghead-sub{margin-top:8px}
+.gx-ghead{content-visibility:auto;contain-intrinsic-size:auto 40px;text-align:center;margin:18px 0 2px;color:var(--head);font-weight:600;display:flex;flex-direction:column;gap:2px;text-wrap:pretty}.gx-ghead .gx-ghk{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.gx-ghead-sub{margin-top:8px}
 .gx-sib{content-visibility:auto;contain-intrinsic-size:auto 320px}
 .gx-gone{padding-bottom:4px}.gx-gone .gx-nh{margin-bottom:8px;color:var(--faint)}
 .gx-abs{margin:0;text-align:left;text-wrap:pretty}

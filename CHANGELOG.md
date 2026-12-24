@@ -5,11 +5,13 @@
 - Startseite: Suche, Favoriten, die 5 zuletzt geöffneten Gesetze, wichtige Gesetze für Studium und Referendariat und ein Überblick über die Features.
 - Der Stern neben dem Gesetzesnamen speichert ein Gesetz als Favorit; „Startseite“ oben links führt zurück.
 - Kurze Einführung: Das „?“ oben rechts erklärt auf der Startseite und in der Normansicht Schritt für Schritt die wichtigsten Funktionen. Bei einer Neuinstallation startet sie einmal von selbst.
-- Parallelansicht: Links und rechts lassen sich Norm, Abschnitt und Gesamtansicht unabhängig voneinander einstellen.
+- Parallelansicht: Links und rechts lassen sich Norm, Abschnitt und Gesamtansicht unabhängig voneinander einstellen. Das rechte Inhaltsverzeichnis ist beim Öffnen ausgeblendet.
 - Einstellungen und Favoriten bleiben erhalten, wenn Cookies und Websitedaten gelöscht werden. Der Verlauf wird dabei mitgelöscht.
 - Nachtmodus: In den Optionen lässt sich einstellen, ob er automatisch dem System folgt.
 
 **Fehlerbehebungen**
+- Spaltenbreiten lassen sich auch bei zwei großen Gesetzen in der Gesamtansicht flüssig ziehen, und zwar nur noch am Griff in der Mitte. Der Scrollbalken daneben ist dadurch gut erreichbar.
+- Gesamtansicht: In langen Gesetzen landete ein Sprung manchmal neben der gesuchten Norm.
 - EGBGB: Art. 1 bis 223a und weitere Artikel ohne Paragraphen (zB das IPR mit Art. 40) fehlten im Inhaltsverzeichnis, in der Gesamtansicht und in der Suche. Sie funktionieren jetzt wie jede andere Norm. Dasselbe gilt für das EGAO.
 - EGBGB: Verweise auf andere Artikel des EGBGB (zB in Art. 41 auf Art. 38 bis 40) sind verlinkt. Artikel aus EU-Verordnungen und anderen Gesetzen sowie Verweise auf frühere Fassungen bleiben Text.
 - Falsche Verweise behoben, zB § 1303 in § 1305 BGB (führte ins EGBGB) und „Kapitels II dieser Verordnung“ in Art. 17 EGBGB.
