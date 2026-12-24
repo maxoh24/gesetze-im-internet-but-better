@@ -2197,11 +2197,11 @@
     ['Öffentliches Recht', { GG: 'gg', BVerfGG: 'bverfgg', VwGO: 'vwgo', VwVfG: 'vwvfg', VwVG: 'vwvg', VwZG: 'vwzg_2005', BauGB: 'bbaug', BauNVO: 'baunvo', BImSchG: 'bimschg', GewO: 'gewo' }]
   ];
   const FEATURES = [
-    ['Bessere Verweise', 'Andere Normen sind verlinkt. Verweist eine Norm auf sich selbst, wird die gemeinte Stelle hervorgehoben. Legaldefinitionen lassen sich in den Optionen zuschalten.'],
-    ['Vorschau', 'Beim Hovern über einen Verweis erscheint die Norm, auf die verwiesen wird, absatzgenau.'],
-    ['Drei Ansichten', 'Einzelne Norm, ganzer Abschnitt oder das gesamte Gesetz untereinander.'],
-    ['Parallelansicht', 'Zwei Gesetze oder zwei Stellen desselben Gesetzes nebeneinander.'],
-    ['Weiteres', 'Nachtmodus, Suche nach Normen, Gesetzen und Stichwörtern, Tastatursteuerung, Wechsel zur alten Ansicht uvm.']
+    ['Bessere Verweise', 'Verweise auf andere Normen sind verlinkt. Bei Verweisen innerhalb einer Norm (zB „Absatz 2 Satz 1“) wird die gemeinte Stelle farbig hervorgehoben. Auf Wunsch werden auch Legaldefinitionen verlinkt.'],
+    ['Vorschau', 'Fährst du mit der Maus über einen Verweis, erscheint der Text der Norm in einem kleinen Fenster. Nennt der Verweis einen Absatz, siehst du genau diesen Absatz.'],
+    ['Drei Ansichten', 'Eine einzelne Norm, der übergeordnete Abschnitt oder das ganze Gesetz.'],
+    ['Parallelansicht', 'Es können auch zwei Gesetze nebeneinander angezeigt werden.'],
+    ['Weiteres', 'Nachtmodus, Suchfunktion, Tastatursteuerung, Wechsel zur alten Ansicht und vieles mehr.']
   ];
 
   // Listen als [[Adresse, Kürzel], …]
@@ -2309,8 +2309,8 @@
         el('section', { class: 'gx-hrows', 'aria-label': 'Eigene Gesetze' }, row('Favoriten', favs), row('Verlauf', recent)),
         el('section', { class: 'gx-hrows' }, el('h2', { text: 'Wichtige Gesetze für Studium und Referendariat' }),
           ...AREAS.map(([name, m]) => row(name, el('div', { class: 'gx-laws' }, ...Object.keys(m).map(k => lawLink(m[k], k)))))),
-        el('section', { class: 'gx-hrows gx-hfeat' }, el('h2', { text: 'Features' }),
-          ...FEATURES.map(([t, x]) => row(t, el('p', { text: x })))),
+        el('section', { class: 'gx-hrows' }, el('h2', { text: 'Features' }),
+          el('div', { class: 'gx-hfeat' }, ...FEATURES.map(([t, x]) => el('div', {}, el('h3', { text: t }), el('p', { text: x }))))),
         el('footer', { class: 'gx-hfoot' },
           el('div', {}, el('span', { text: 'Seiten in der alten Ansicht:' }), foot('aktuell.html', 'Alle Gesetze A–Z'), foot('aktuDienst.html', 'Aktualitätendienst'), foot('hinweise.html', 'Hinweise'), foot('impressum.html', 'Impressum'), foot('datenschutz.html', 'Datenschutz')),
           el('div', {}, el('span', { text: 'Version ' + VERSION }), ext(CHANGELOG_URL, 'Änderungen'), ext(repo, 'GitHub'))))));
@@ -2571,11 +2571,12 @@ a.gx-g:hover{text-decoration:underline}
 .gx-favpick{position:relative}.gx-favpick input{height:32px;width:180px;padding:0 10px;border:1px solid var(--ul);border-radius:6px;background:var(--field);color:var(--head);font:13px Inter,system-ui,sans-serif;outline:none}
 .gx-favpick .gx-sres{width:420px}
 .gx-hempty{font-size:13px;color:var(--faint)}
-.gx-hfeat .gx-hrow{align-items:baseline;padding:10px 0}.gx-hfeat h3{color:var(--head)!important}
-.gx-hfeat p{margin:0;font-size:13px;line-height:1.55;color:var(--mute);text-wrap:pretty}
+.gx-hfeat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;padding-top:18px;border-top:1px solid var(--line)}
+.gx-hfeat h3{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--head)}
+.gx-hfeat p{margin:0;font-size:13px;line-height:1.5;color:var(--mute);text-wrap:pretty}
 .gx-hfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:40px;font-size:12px;color:var(--faint)}
 .gx-hfoot div{display:flex;flex-wrap:wrap;gap:6px 16px}.gx-hfoot a{color:var(--mute)}.gx-hfoot a:hover{text-decoration:underline}
-@media (max-width:800px){.gx-hrow{grid-template-columns:1fr;gap:8px}}
+@media (max-width:800px){.gx-hfeat{grid-template-columns:repeat(2,minmax(0,1fr))}.gx-hrow{grid-template-columns:1fr;gap:8px}}
 .gx-pbtn{width:36px;height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--mute);cursor:pointer}
 .gx-pbtn:hover{background:var(--field);color:var(--head)}
 .gx-gbar{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 16px 4px;flex-shrink:0;min-height:48px}
