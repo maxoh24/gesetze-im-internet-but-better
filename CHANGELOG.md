@@ -1,5 +1,29 @@
 # Änderungen
 
+## 1.5.0 (24.12.2026)
+**Neu**
+- Startseite: Suche, Favoriten, die 5 zuletzt geöffneten Gesetze, wichtige Gesetze für Studium und Referendariat und ein Überblick über die Features.
+- Favoriten und Verlauf stehen in der Normansicht auch in der obersten Zeile, ein Klick wechselt das Gesetz. Favoriten hinzufügen und entfernen geht auf der Startseite; das Häuschen oben links führt dorthin.
+- Kurze Einführung: Das „?“ oben rechts erklärt auf der Startseite und in der Normansicht Schritt für Schritt die wichtigsten Funktionen. Bei einer Neuinstallation startet sie einmal von selbst.
+- Parallelansicht: Links und rechts lassen sich Norm, Abschnitt und Gesamtansicht unabhängig voneinander einstellen. Der Knopf öffnet rechts zunächst dieselbe Norm wie links.
+- Suche: Mit ⌥ + Enter (Mac) bzw. Alt + Enter (Windows) öffnet sich der Treffer rechts daneben.
+- Suche: Das Feld ist kleiner und geht beim Anklicken an Ort und Stelle auf, der Rest wird abgedunkelt. In der Parallelansicht hat jede Seite ihre eigene Suche.
+- Aufgeräumte obere Leiste: Startseite, Parallelansicht und Nachtmodus sind nur noch Symbole. Norm, Abschnitt und Gesamt stehen jetzt direkt über dem Gesetzestext.
+- Einstellungen und Favoriten bleiben erhalten, wenn Cookies und Websitedaten gelöscht werden. Der Verlauf wird dabei mitgelöscht.
+- Nachtmodus: In den Optionen lässt sich einstellen, ob er automatisch dem System folgt.
+- Verweise sind vollständig verlinkt, auch in Aufzählungen: In „§§ 440, 323 und 326 Abs. 5“ gehört „Abs. 5“ jetzt zum Link. Dasselbe gilt für „Buchstabe a und b“, „zweiter Halbsatz“, „erste Alternative“ usw.
+
+**Fehlerbehebungen**
+- Spaltenbreiten lassen sich auch bei zwei großen Gesetzen in der Gesamtansicht flüssig ziehen, und zwar nur noch am Griff in der Mitte. Der Scrollbalken daneben ist dadurch gut erreichbar.
+- Gesamtansicht: In langen Gesetzen landete ein Sprung manchmal neben der gesuchten Norm.
+- EGBGB: Art. 1 bis 223a und weitere Artikel ohne Paragraphen (zB das IPR mit Art. 40) fehlten im Inhaltsverzeichnis, in der Gesamtansicht und in der Suche. Sie funktionieren jetzt wie jede andere Norm. Dasselbe gilt für das EGAO.
+- EGBGB: Verweise auf andere Artikel des EGBGB (zB in Art. 41 auf Art. 38 bis 40) sind verlinkt. Artikel aus EU-Verordnungen und anderen Gesetzen sowie Verweise auf frühere Fassungen bleiben Text.
+- Aufzählungen wie „§§ 281 Abs. 2 und 323 Abs. 2“ verlinken jetzt beide Paragraphen. Verweise auf EU-Verordnungen mit Unterabsätzen (zB im WpHG) werden nicht mehr als Stelle der eigenen Norm markiert.
+- Falsche Verweise behoben, zB § 1303 in § 1305 BGB (führte ins EGBGB) und „Kapitels II dieser Verordnung“ in Art. 17 EGBGB.
+- Die Suche versteht `40 egbgb`, `art 40 egbgb` und `229 § 5 egbgb`.
+- Die Gesamtansicht zeigt keine redaktionellen Fußnoten („(+++ … +++)“) mehr als Normtext.
+- `bpolg` öffnet das neue Bundespolizeigesetz statt des alten.
+
 ## 1.4.1 (21.12.2026)
 **Fehlerbehebungen**
 - Weggefallene Normbereiche (zB §§ 3 bis 6 BGB) fehlten in Abschnitts- und Gesamtansicht und ließen sich nicht öffnen. Sie erscheinen jetzt ausgegraut wie einzelne weggefallene Normen.

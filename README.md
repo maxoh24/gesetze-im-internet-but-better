@@ -5,24 +5,26 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 
 **Es handelt sich weiterhin um die Website gesetze-im-internet.de! Das Skript ändert nur, wie sie im Browser dargestellt wird!**
 
-> **Neu in 1.4.0:** Nach Updates erscheint einmalig ein Hinweis, was neu ist. Seit 1.3.0 springen `↑` `↓` in der Abschnitts- und Gesamtansicht normweise, `←` `→` abschnittsweise. Alle Änderungen: [CHANGELOG](CHANGELOG.md)
+> **Neu in 1.5.0:** Eine Startseite mit Suche, Favoriten und Verlauf, eine aufgeräumte Leiste, eine eigene Suche auf jeder Seite der Parallelansicht und eine kurze Einführung über das „?“. Alle Änderungen: [CHANGELOG](CHANGELOG.md)
 
 ## Features
 
 #### Bessere Darstellung
+- **Startseite.** Mit Suche, Favoriten, Verlauf und den wichtigsten Gesetzen im Zivilrecht, Strafrecht und Öffentlichen Recht. Favoriten und Verlauf stehen in der Normansicht auch in der obersten Zeile. Das „?“ oben rechts startet eine kurze Einführung.
 - Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus, Norm-, Abschnitts- und Gesamtansicht, usw. 
 
 #### Bessere Funktionalität
 - **Verlinkte §§.** Verweise auf Paragraphen sind nun verlinkt.
 - **Vorschau.** Beim Hovern mit der Maus über einen Verweis erscheint eine absatzgenaue Vorschau der Norm, auf die verwiesen wird.
 - **Interne Verweise.** Beim Hovern über Verweise innerhalb einer Norm wird die entsprechende Stelle / werden die entsprechenden Stellen farbig hervorgehoben. Ein Klick springt zur Stelle; der Pfeil-Knopf daneben führt zurück zum Verweis.
-- **Gesamtansicht.** Oben links auf „Gesamtansicht“ klicken: Das ganze Gesetz steht untereinander, direkt an der Stelle der aktuellen Norm; das Inhaltsverzeichnis läuft beim Scrollen mit.
+- **Gesamtansicht.** Über der Norm auf „Gesamt“ klicken: Das ganze Gesetz steht untereinander, direkt an der Stelle der aktuellen Norm; das Inhaltsverzeichnis läuft beim Scrollen mit.
 - **(optional) Verlinkte Legaldefinitionen.** In den Einstellungen können verlinkte Legaldefinitionen an-/ausgeschaltet werden. Standard: Aus. Sehr häufige Grundbegriffe (zB Anspruch, Erbe, Abtretung) lassen sich gesondert einblenden.
 - **(optional) Punktgenaue Normzitate.** Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz-, Satz- oder Listennummer die genaue Fundstelle, zB `§ 356 Abs. 5 Nr. 2 lit. b BGB`. Kopiert man anschließend den Link aus der Adresszeile und ruft ihn später wieder auf, wird die ausgewählte Stelle für einen kurzen Moment farblich hervorgehoben, um das Auffinden zu erleichtern.  
 
 #### Parallelansicht
 - Zwei Gesetze können nebeneinander geöffnet werden
 - Manuell (über die Linkvorschau) oder per Hotkey (⌥-Klick (Mac) bzw. Alt-Klick (Windows)) möglich
+- Aus der Suche: zB `253 zpo` eingeben und mit ⌥ + Enter (Mac) bzw. Alt + Enter (Windows) rechts daneben öffnen
 
 #### Suchfunktion
 - **Suche nach einzelnen Normen.** zB `823 bgb`, `253 zpo`, `20 gg`. Innerhalb desselben Gesetzes genügt die Zahl (zB genügt im BGB die Eingabe von `823` um sofort zu § 823 BGB zu springen).
@@ -68,7 +70,7 @@ Beim nächsten Aufruf einer Norm siehst du die neue Ansicht. Sofort testen: [§ 
 - Fehler, Wünsche und Anregungen gerne als [Issue auf GitHub](https://github.com/maxoh24/gesetze-im-internet-but-better/issues) oder per PN an [u/Maxoh24](https://www.reddit.com/user/Maxoh24) schicken. 
 
 #### Datenschutz
-Das Skript läuft vollständig in deinem Browser. Es ruft ausschließlich Seiten von gesetze-im-internet.de ab und speichert Einstellungen und Zwischenergebnisse (Inhaltsverzeichnisse, Gesetzesverzeichnis, Definitionen) lokal. Es erhebt keine Daten, es gibt kein Tracking und keine Weitergabe an Dritte. Beim Installieren und bei der automatischen Update-Prüfung lädt Tampermonkey das Skript von GitHub; dafür gelten die [Datenschutzbestimmungen von GitHub](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement).
+Das Skript läuft vollständig in deinem Browser. Es ruft ausschließlich Seiten von gesetze-im-internet.de ab und speichert Einstellungen, Favoriten, die zuletzt geöffneten Gesetze und Zwischenergebnisse (Inhaltsverzeichnisse, Gesetzesverzeichnis, Definitionen) lokal. Einstellungen und Favoriten liegen in Tampermonkey, der Rest in den Websitedaten des Browsers. Es erhebt keine Daten, es gibt kein Tracking und keine Weitergabe an Dritte. Beim Installieren und bei der automatischen Update-Prüfung lädt Tampermonkey das Skript von GitHub; dafür gelten die [Datenschutzbestimmungen von GitHub](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement).
 
 #### Deinstallieren
 Tampermonkey öffnen → „Übersicht“ → beim Skript auf den Papierkorb klicken. Die Seite sieht danach wieder aus wie vorher.
