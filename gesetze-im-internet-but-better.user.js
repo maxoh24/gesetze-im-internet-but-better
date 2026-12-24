@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.4
+// @version      1.5.5
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.5', neu: [] },
     { v: '1.5.4', neu: [] },
     { v: '1.5.3', neu: [] },
     { v: '1.5.2', neu: [] },
@@ -2359,7 +2360,7 @@
   }
 
   // ---------- Startseite ----------
-  const RECENT_MAX = 5, RECENT_KEEP = 20; // angezeigt / gemerkt (in der Leiste fallen Favoriten und offene Gesetze heraus)
+  const RECENT_MAX = 5;
   const AREAS = [
     ['Zivilrecht', { BGB: 'bgb', ZPO: 'zpo', GVG: 'gvg', HGB: 'hgb', GmbHG: 'gmbhg', InsO: 'inso', StVG: 'stvg', StVO: 'stvo_2013', ProdHaftG: 'prodhaftg_2026' }],
     ['Strafrecht', { StGB: 'stgb', StPO: 'stpo', JGG: 'jgg', OWiG: 'owig_1968', BtMG: 'btmg_1981', KCanG: 'kcang', BZRG: 'bzrg' }],
@@ -2391,7 +2392,7 @@
   function noteRecent(slug, abbr) {
     const l = readList('gx-recent');
     if (l[0] && l[0][0] === slug) return;
-    store('gx-recent', JSON.stringify([[slug, lawLabel(slug, abbr)], ...l.filter(x => x[0] !== slug)].slice(0, RECENT_KEEP)));
+    store('gx-recent', JSON.stringify([[slug, lawLabel(slug, abbr)], ...l.filter(x => x[0] !== slug)].slice(0, RECENT_MAX)));
   }
 
   // Obere Leiste der Normansicht: Favoriten und Verlauf zum schnellen Wechseln.
@@ -2414,7 +2415,7 @@
     };
     const group = (name, ic, l) => l.length ? [el('div', { class: 'gx-hgroup', role: 'group', 'aria-label': name }, el('span', { class: 'gx-hicon gx-hi-' + ic, 'data-tip': name }, icon(ic)), el('div', { class: 'gx-hlist' }, ...l.map(chip)))] : [];
     lawBar.replaceChildren(...group('Favoriten', 'star', readList('gx-favs').slice(0, RECENT_MAX)),
-      ...group('Verlauf', 'clock', readList('gx-recent').filter(x => !isFav(x[0]) && !open.includes(x[0])).slice(0, RECENT_MAX)));
+      ...group('Verlauf', 'clock', readList('gx-recent').slice(0, RECENT_MAX)));
   }
 
   function buildHome() {
