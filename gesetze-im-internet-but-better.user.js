@@ -2337,12 +2337,13 @@
     ['Strafrecht', { StGB: 'stgb', StPO: 'stpo', JGG: 'jgg', OWiG: 'owig_1968', BtMG: 'btmg_1981', KCanG: 'kcang', BZRG: 'bzrg' }],
     ['Öffentliches Recht', { GG: 'gg', BVerfGG: 'bverfgg', VwGO: 'vwgo', VwVfG: 'vwvfg', VwVG: 'vwvg', VwZG: 'vwzg_2005', BauGB: 'bbaug', BauNVO: 'baunvo', BImSchG: 'bimschg', GewO: 'gewo' }]
   ];
+  // „|“: Trennstellen für den Blocksatz (nicht jeder Browser trennt Deutsch von selbst)
   const FEATURES = [
-    ['Bessere Verweise', 'Normen sind verlinkt. Interne Verweise werden beim Hovern farbig hervorgehoben. Optional ist auch die Verlinkung von Legaldefinitionen möglich.'],
-    ['Vorschau', 'Beim Hovern über einen Verweis wird eine (ggf. absatzgenaue) Vorschau angezeigt.'],
-    ['Drei Ansichten', 'Es kann wahlweise eine einzelne Norm, der übergeordnete Abschnitt oder das ganze Gesetz angezeigt werden.'],
-    ['Parallelansicht', 'Es können auch zwei Gesetze nebeneinander angezeigt werden.'],
-    ['Weiteres', 'Nachtmodus, Suchfunktion, Tastatursteuerung, Wechsel zur alten Ansicht – und vieles mehr.']
+    ['Bessere Verweise', 'Normen sind ver|linkt, op|tio|nal auch Le|gal|de|fi|ni|tio|nen. In|ter|ne Ver|wei|se werden beim Ho|vern far|big her|vor|ge|ho|ben.'],
+    ['Vorschau', 'Beim Ho|vern über einen Ver|weis wird eine (ggf. ab|satz|ge|naue) Vor|schau an|ge|zeigt.'],
+    ['Drei Ansichten', 'Wahl|wei|se eine ein|zel|ne Norm, der über|ge|ord|ne|te Ab|schnitt oder das ganze Ge|setz.'],
+    ['Parallelansicht', 'Es können auch zwei Ge|set|ze ne|ben|ein|an|der an|ge|zeigt wer|den.'],
+    ['Weiteres', 'Nacht|mo|dus, Such|funk|tion, Tas|ta|tur|steue|rung, Wech|sel zur alten An|sicht – und vieles mehr.']
   ];
 
   // Listen als [[Adresse, Kürzel], …]
@@ -2469,7 +2470,7 @@
         el('section', { class: 'gx-hrows' }, el('h2', { text: 'Wichtige Gesetze für Studium und Referendariat' }),
           ...AREAS.map(([name, m]) => row(name, el('div', { class: 'gx-laws' }, ...Object.keys(m).map(k => lawLink(m[k], k)))))),
         el('section', { class: 'gx-hrows' }, el('h2', { text: 'Features' }),
-          el('div', { class: 'gx-hfeat' }, ...FEATURES.map(([t, x]) => el('div', {}, el('h3', { text: t }), el('p', { text: x }))))),
+          el('div', { class: 'gx-hfeat' }, ...FEATURES.map(([t, x]) => el('div', {}, el('h3', { text: t }), el('p', { text: x.replace(/\|/g, '\u00ad') }))))),
         el('footer', { class: 'gx-hfoot' },
           el('div', {}, el('span', { text: 'Seiten in der alten Ansicht:' }), foot('aktuell.html', 'Alle Gesetze A–Z'), foot('aktuDienst.html', 'Aktualitätendienst'), foot('hinweise.html', 'Hinweise'), foot('impressum.html', 'Impressum'), foot('datenschutz.html', 'Datenschutz')),
           el('div', {}, el('span', { text: 'Version ' + VERSION }), ext(CHANGELOG_URL, 'Änderungen'), ext(repo, 'GitHub'))))));
@@ -2769,7 +2770,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-hempty{font-size:13px;color:var(--faint)}
 .gx-hfeat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;padding-top:18px;border-top:1px solid var(--line)}
 .gx-hfeat h3{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--head)}
-.gx-hfeat p{margin:0;font-size:13px;line-height:1.5;color:var(--mute);text-wrap:pretty}
+.gx-hfeat p{margin:0;font-size:13px;line-height:1.5;color:var(--mute);text-align:justify;hyphens:auto}
 .gx-hfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:40px;font-size:12px;color:var(--faint)}
 .gx-hfoot div{display:flex;flex-wrap:wrap;gap:6px 16px}.gx-hfoot a{color:var(--mute)}.gx-hfoot a:hover{text-decoration:underline}
 @media (max-width:800px){.gx-hfeat{grid-template-columns:repeat(2,minmax(0,1fr))}.gx-hrow{grid-template-columns:1fr;gap:8px}}

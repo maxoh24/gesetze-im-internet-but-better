@@ -1,5 +1,8 @@
 # Änderungen
 
+## Noch nicht veröffentlicht
+- Startseite: Die Texte unter „Features“ sind kürzer und im Blocksatz.
+
 ## 1.5.0 (24.12.2026)
 **Neu**
 - Startseite: Suche, Favoriten, die 5 zuletzt geöffneten Gesetze, wichtige Gesetze für Studium und Referendariat und ein Überblick über die Features.
