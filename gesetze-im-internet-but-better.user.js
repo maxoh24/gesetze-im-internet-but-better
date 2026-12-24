@@ -1416,7 +1416,7 @@
     // right: ⌥/Alt öffnet den Treffer in der rechten Ansicht
     const sOpen = (a, right) => {
       if (!a) return;
-      sHide(); v.input.blur();
+      sHide(); v.leaveSearch();
       if (a._law) { openLaw(a._law, right); return; }
       if (right && !HOME) { openSplit(a.getAttribute('href'), false, sTerms); return; }
       v.pendingQ = sTerms; a.click();
@@ -1487,7 +1487,7 @@
         if (!/\d/.test(v.input.value)) { if (!v.sres.hidden && sItems.length) sOpen(sItems[Math.max(0, sActive)], true); else runSearch(); return; }
         const u = jumpUrl(v.input.value, v.N ? v.N.slug : lawSlug);
         if (!u) return;
-        v.input.value = ''; v.input.blur();
+        v.input.value = ''; v.leaveSearch();
         if (NORM_RE.test(u)) openSplit(u); else openLaw(u.split('/')[1], true);
         return;
       }
@@ -1502,9 +1502,9 @@
       // "823 bgb" springt; eine Zahl allein bleibt im Gesetz der Ansicht
       const u = jumpUrl(v.input.value, v.N ? v.N.slug : lawSlug);
       if (!u) { if (HOME) toast('Bitte das Gesetz ergänzen, zB „' + v.input.value.trim() + ' bgb“'); return; }
-      if (NORM_RE.test(u)) { v.go(u); v.input.value = ''; v.input.blur(); }
+      if (NORM_RE.test(u)) { v.go(u); v.input.value = ''; v.leaveSearch(); }
       else if (isMain) location.href = u;
-      else { v.input.blur(); openLaw(u.split('/')[1]); }
+      else { v.leaveSearch(); openLaw(u.split('/')[1]); }
     } }, icon('search'), v.input, el('kbd', { text: '/' }), v.sres);
     // Parallelansicht: nur ein kleiner Knopf, das Feld erscheint im Vordergrund über der jeweiligen Seite
     let scrim = null;
@@ -1513,12 +1513,14 @@
         const r = v.main.getBoundingClientRect(), s = v.root.getBoundingClientRect(), w = Math.min(560, s.width - 32);
         form.style.width = w + 'px';
         form.style.left = Math.round(Math.max(s.left + 16, Math.min(s.right - w - 16, r.left + r.width / 2 - w / 2))) + 'px';
-        scrim = el('div', { class: 'gx-scrim' });
+        scrim = el('div', { class: 'gx-scrim', onclick: () => v.leaveSearch() });
         document.body.append(scrim);
         form.classList.add('gx-sopen');
       }
       v.input.focus(); v.input.select();
     };
+    // nach dem Öffnen eines Treffers: Feld verlassen und schließen (nicht nur über blur, das fehlt in Fenstern ohne Fokus)
+    v.leaveSearch = () => { v.input.blur(); v.closeSearch(); };
     v.closeSearch = () => {
       if (!scrim) return;
       scrim.remove(); scrim = null;
@@ -2089,7 +2091,7 @@
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       const v = activeView || viewA;
       if (e.key === '/' && !typing) { e.preventDefault(); v.openSearch(); }
-      else if (e.key === 'Escape') { document.activeElement.blur && document.activeElement.blur(); closePop(); }
+      else if (e.key === 'Escape') { [viewA, viewB].forEach(x => x && x.closeSearch()); document.activeElement.blur && document.activeElement.blur(); closePop(); }
       else if (!typing && e.key === 'ArrowLeft' && v.prevTarget) { e.preventDefault(); MODE(v) === 'gesetz' ? v.keyJump(v.prevTarget) : v.go(v.prevTarget); }
       else if (!typing && e.key === 'ArrowRight' && v.nextTarget) { e.preventDefault(); MODE(v) === 'gesetz' ? v.keyJump(v.nextTarget) : v.go(v.nextTarget); }
       else if (!typing && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && MODE(v) !== 'norm' && v.stepNorm) { e.preventDefault(); v.stepNorm(e.key === 'ArrowDown' ? 1 : -1); }
