@@ -1376,6 +1376,7 @@
   const modeKey = v => (v && !v.isMain ? 'gx-mode2' : 'gx-mode');
   const MODE = v => { const m = store(modeKey(v)); if (!m && v && !v.isMain) return 'norm'; return m === 'norm' || m === 'gesetz' ? m : 'abschnitt'; };
   let viewA = null, viewB = null, activeView = null;
+  const ALT = /Mac/.test(navigator.platform || '') ? '⌥' : 'Alt';
 
   function createView(isMain) {
     const v = { isMain, url: null, N: null, prevTarget: null, nextTarget: null, userScrolled: false, loadId: 0 };
@@ -1401,9 +1402,9 @@
       const cur = v.toc.querySelector('.gx-cur'); if (cur) v.showRow(v.toc, cur);
     };
 
-    // Kopf über den Normen: Inhaltsverzeichnis · Gesetz (mittig) · Suche – rechts gespiegelt
+    // Kopf über den Normen: Inhaltsverzeichnis · Gesetz (mittig) · Suche – rechts gespiegelt und ohne Suche
     v.lawEl = el('a', { class: 'gx-vlaw', href: '#' });
-    v.input = el('input', { 'aria-label': 'Paragraph, Gesetz oder Stichwort', title: HOME ? null : 'Paragraph, Gesetz oder Stichwort', placeholder: HOME ? 'Paragraph, Gesetz oder Stichwort' : null, spellcheck: 'false', autocomplete: 'off' });
+    v.input = el('input', { 'aria-label': 'Paragraph, Gesetz oder Stichwort', title: HOME ? null : 'Paragraph, Gesetz oder Stichwort (' + ALT + ' + Enter öffnet rechts daneben)', placeholder: HOME ? 'Paragraph, Gesetz oder Stichwort' : null, spellcheck: 'false', autocomplete: 'off' });
     // Stern: Gesetz als Favorit für die Startseite
     v.star = el('button', { type: 'button', class: 'gx-star', onclick: () => {
       if (!v.N) return;
@@ -1420,25 +1421,28 @@
       v.star.setAttribute('aria-label', v.star.title);
     };
     // Trefferliste unter dem Suchfeld
-    v.sres = el('div', { class: 'gx-sres' + (isMain ? ' gx-sres-r' : ''), role: 'listbox' });
+    v.sres = el('div', { class: 'gx-sres gx-sres-r', role: 'listbox' });
     v.sres.hidden = true;
     let sTimer = null, sId = 0, sItems = [], sActive = -1, sTerms = [];
     const sHide = () => { v.sres.hidden = true; sActive = -1; };
     const sSet = i => { sItems.forEach((x, k) => x.classList.toggle('gx-sact', k === i)); sActive = i; if (sItems[i]) sItems[i].scrollIntoView({ block: 'nearest' }); };
-    const sOpen = a => {
+    // right: ⌥/Alt öffnet den Treffer in der rechten Ansicht (dort gibt es keine eigene Suche)
+    const sOpen = (a, right) => {
       if (!a) return;
       sHide(); v.input.blur();
-      if (a._law) { openLaw(a._law); return; }
+      if (a._law) { openLaw(a._law, right); return; }
+      if (right && !HOME) { openSplit(a.getAttribute('href'), false, sTerms); return; }
       v.pendingQ = sTerms; a.click();
     };
     // Gesetz öffnen: erste Norm laut Inhaltsverzeichnis
-    const openLaw = async slug => {
+    const openLaw = async (slug, right) => {
       v.input.value = '';
       let d = null;
       try { d = await loadToc(slug); } catch (e) { /* ohne Verzeichnis */ }
       const first = d && d.find(x => x.f);
       const u = first ? '/' + slug + '/' + first.f : '/' + slug + '/index.html';
-      if (NORM_RE.test(u)) v.go(u); else if (isMain) location.href = u;
+      if (right && !HOME && NORM_RE.test(u)) openSplit(u);
+      else if (NORM_RE.test(u)) v.go(u); else if (isMain) location.href = u;
     };
     const runSearch = async () => {
       const val = v.input.value.trim();
@@ -1457,7 +1461,7 @@
       if (!slug) { // Startseite: Stichwort ohne Gesetz
         if (document.activeElement !== v.input) return;
         sTerms = []; sItems = lawItems; sActive = -1;
-        sItems.forEach((a, k) => { a.addEventListener('mousedown', e => { e.preventDefault(); sOpen(a); }); a.addEventListener('mousemove', () => sSet(k)); });
+        sItems.forEach((a, k) => { a.addEventListener('mousedown', e => { e.preventDefault(); sOpen(a, e.altKey); }); a.addEventListener('mousemove', () => sSet(k)); });
         v.sres.replaceChildren(...(lawItems.length ? [el('div', { class: 'gx-shead', text: lawItems.length === 1 ? 'Gesetz' : 'Gesetze' }), ...lawItems] : []),
           ...(exact ? [] : [el('div', { class: 'gx-shead' + (lawItems.length ? ' gx-shead2' : ''), text: 'Im Gesetz suchen: Kürzel anhängen, zB „' + val.replace(/"/g, '') + ' bgb“' })]));
         v.sres.hidden = false;
@@ -1478,7 +1482,7 @@
         el('span', { class: 'gx-stitle' }, el('b', { text: nbsp(n.bez.replace(/^Art\s+/, 'Art. ')) + ' ' }), hlText(n.tit, terms)),
         el('span', { class: 'gx-ssnip' }, snippet(n.text, terms))));
       sItems = [...lawItems, ...hitItems];
-      sItems.forEach((a, k) => { a.addEventListener('mousedown', e => { e.preventDefault(); sOpen(a); }); a.addEventListener('mousemove', () => sSet(k)); });
+      sItems.forEach((a, k) => { a.addEventListener('mousedown', e => { e.preventDefault(); sOpen(a, e.altKey); }); a.addEventListener('mousemove', () => sSet(k)); });
       const showHits = !exact && val.replace(/"/g, '').length >= 3 && (!lawItems.length || (hits && hits.length));
       v.sres.replaceChildren(...(lawItems.length ? [el('div', { class: 'gx-shead', text: lawItems.length === 1 ? 'Gesetz' : 'Gesetze' }), ...lawItems] : []),
         ...(showHits ? [el('div', { class: 'gx-shead' + (lawItems.length ? ' gx-shead2' : ''), text: head }), ...hitItems] : []));
@@ -1488,6 +1492,15 @@
     v.input.addEventListener('focus', () => { if (sItems.length && !/\d/.test(v.input.value)) v.sres.hidden = false; });
     v.input.addEventListener('blur', () => setTimeout(sHide, 120));
     v.input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.altKey && !HOME) {
+        e.preventDefault();
+        if (!/\d/.test(v.input.value)) { if (!v.sres.hidden && sItems.length) sOpen(sItems[Math.max(0, sActive)], true); else runSearch(); return; }
+        const u = jumpUrl(v.input.value, v.N ? v.N.slug : lawSlug);
+        if (!u) return;
+        v.input.value = ''; v.input.blur();
+        if (NORM_RE.test(u)) openSplit(u); else openLaw(u.split('/')[1], true);
+        return;
+      }
       if (v.sres.hidden || !sItems.length) return;
       if (e.key === 'ArrowDown') { e.preventDefault(); sSet(Math.min(sItems.length - 1, sActive + 1)); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); sSet(Math.max(0, sActive - 1)); }
@@ -1499,13 +1512,12 @@
       // "823 bgb" springt; eine Zahl allein bleibt im Gesetz der Ansicht
       const u = jumpUrl(v.input.value, v.N ? v.N.slug : lawSlug);
       if (!u) { if (HOME) toast('Bitte das Gesetz ergänzen, zB „' + v.input.value.trim() + ' bgb“'); return; }
-      if (isMain) { if (NORM_RE.test(u)) { navMain(u); v.input.value = ''; v.input.blur(); } else location.href = u; }
-      else if (!/index\.html$/.test(u)) { v.load(u); v.input.value = ''; v.input.blur(); }
-    } }, icon('search'), v.input, isMain ? el('kbd', { text: '/' }) : null, v.sres);
+      if (NORM_RE.test(u)) { navMain(u); v.input.value = ''; v.input.blur(); } else location.href = u;
+    } }, icon('search'), v.input, el('kbd', { text: '/' }), v.sres);
     const tocBtn = el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Inhaltsverzeichnis ein- oder ausblenden', title: 'Inhaltsverzeichnis', onclick: v.toggleNav }, icon('list'));
     const side = (cls, ...k) => el('div', { class: 'gx-cside ' + cls }, ...k);
     v.cbar = el('div', { class: 'gx-cbar' },
-      isMain ? side('gx-cl', tocBtn) : side('gx-cl', form),
+      isMain ? side('gx-cl', tocBtn) : side('gx-cl'),
       el('div', { class: 'gx-cmid' }, v.lawEl, v.star),
       isMain ? side('gx-cr', form) : side('gx-cr', tocBtn, el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Rechte Ansicht schließen', title: 'Schließen', onclick: closeSplit }, icon('x'))));
     // Darunter: Abschnitt mit Pfeilen
@@ -1522,7 +1534,6 @@
       const paneW = parseInt(store('gx-pane-w'), 10);
       if (paneW >= 420) setPane(paneW);
       v.root.append(grip('gx-pgrip', setPane, ev => Math.max(420, Math.min(innerWidth - 420, Math.round(innerWidth - ev.clientX))), 'gx-pane-w'));
-      v.mainWrap.append(el('p', { class: 'gx-phint gx-empty', text: 'Norm eingeben (zB „253 zpo“), in einer Vorschau auf „Daneben öffnen“ klicken oder einen Verweis mit ⌥ anklicken.' }));
       // Alle Links in der rechten Ansicht bleiben in der rechten Ansicht
       v.root.addEventListener('click', e => {
         const a = e.target.closest && e.target.closest('a[href]');
@@ -1919,17 +1930,17 @@
     return seg;
   }
 
-  function openSplit(url, restoring) {
+  function openSplit(url, restoring, terms) {
     if (!viewB) {
-      if (!restoring) store('gx-nav2-hidden', '1'); // Verzeichnis rechts erst auf Wunsch einblenden
+      if (!restoring) store('gx-nav2-hidden', '0'); // beim Öffnen steht das Verzeichnis immer da
       viewB = createView(false);
       document.querySelector('.gx-views').append(viewB.root);
       document.body.classList.add('gx-split');
       const b = document.querySelector('.gx-splitbtn'); if (b) b.setAttribute('aria-pressed', 'true');
     }
     activeView = viewB;
-    if (url) viewB.load(url);
-    else { sessionStorage.setItem('gx-pane', ''); if (!restoring) setTimeout(() => viewB.input.focus(), 0); }
+    viewB.pendingQ = terms || null;
+    viewB.load(url || viewA.url || location.pathname); // ohne Ziel: dieselbe Norm wie links
   }
   const lawBaseOf = v => '/' + (v.N ? v.N.slug : lawSlug) + '/';
   function closeSplit() {
@@ -1957,7 +1968,7 @@
 
     // Obere Leiste: nur Einstellungen, die für beide Seiten gelten
     const seg = modeSeg(viewA);
-    const splitBtn = el('button', { class: 'gx-hbtn gx-splitbtn', type: 'button', 'aria-pressed': 'false', title: 'Zweites Gesetz daneben öffnen', onclick: () => (viewB ? closeSplit() : openSplit(null)) },
+    const splitBtn = el('button', { class: 'gx-hbtn gx-splitbtn', type: 'button', 'aria-pressed': 'false', title: 'Zweites Fenster daneben öffnen', onclick: () => (viewB ? closeSplit() : openSplit(null)) },
       icon('columns'), el('span', { text: 'Parallelansicht' }));
     const { themeBtn, syncTheme } = themeButton();
     const optWrap = optionsButton(() => [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); }));
@@ -2054,12 +2065,12 @@
       if (viewA.root.contains(mark) && c.file) history.replaceState(history.state, '', lawBaseOf(viewA) + c.file + (c.hash ? '#' + c.hash : ''));
     });
 
-    // Tastatur: / sucht, ←/→ blättert in der zuletzt benutzten Ansicht
+    // Tastatur: / sucht (immer links), ←/→ blättert in der zuletzt benutzten Ansicht
     document.addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       const v = activeView || viewA;
-      if (e.key === '/' && !typing) { e.preventDefault(); v.input.focus(); v.input.select(); }
+      if (e.key === '/' && !typing) { e.preventDefault(); viewA.input.focus(); viewA.input.select(); }
       else if (e.key === 'Escape') { document.activeElement.blur && document.activeElement.blur(); closePop(); }
       else if (!typing && e.key === 'ArrowLeft' && v.prevTarget) { e.preventDefault(); MODE(v) === 'gesetz' ? v.keyJump(v.prevTarget) : v.go(v.prevTarget); }
       else if (!typing && e.key === 'ArrowRight' && v.nextTarget) { e.preventDefault(); MODE(v) === 'gesetz' ? v.keyJump(v.nextTarget) : v.go(v.nextTarget); }
@@ -2147,7 +2158,7 @@
     ],
     norm: [
       { title: 'Drei Ansichten', text: '„Norm“ zeigt nur die aufgerufene Norm, „Abschnitt“ alle Normen der Gliederungseinheit und „Gesamt“ das ganze Gesetz untereinander.', at: () => [...document.querySelectorAll('.gx-seg')].filter(x => x.offsetWidth) },
-      { title: 'Parallelansicht', text: 'Öffnet rechts ein zweites Fenster, zB für ein anderes Gesetz. Jede Seite hat dann ihren eigenen Umschalter für die drei Ansichten. Ein weiterer Klick schließt es wieder.', at: () => [document.querySelector('.gx-splitbtn')] },
+      { title: 'Parallelansicht', text: 'Öffnet rechts ein zweites Fenster. Ein anderes Gesetz holst du über die Suche dorthin: zB „253 zpo“ eingeben und mit ' + ALT + ' + Enter bestätigen. Jede Seite hat ihren eigenen Umschalter für die drei Ansichten. Ein weiterer Klick schließt es wieder.', at: () => [document.querySelector('.gx-splitbtn')] },
       { title: 'Tastatursteuerung', text: 'Die Pfeiltasten kannst du hier gleich ausprobieren.', at: () => [document.querySelector('.gx-view-a .gx-col')], inside: true, keys: true,
         extra: () => MODE(viewA) === 'norm' ? [keyRow(['←', '→'], 'vorige / nächste Norm'), keyRow(['/'], 'Suche')]
           : [keyRow(['↑', '↓'], 'vorige / nächste Norm'), keyRow(['←', '→'], 'voriger / nächster Abschnitt'), keyRow(['/'], 'Suche')] }
@@ -2700,9 +2711,7 @@ div.gx-hl,dd.gx-hl{box-shadow:0 0 0 6px var(--hlt)}
 .gx-note summary{cursor:pointer;width:max-content}
 .gx-note dd{margin:8px 0 0}
 .gx-phint{font-size:13px;color:var(--mute);line-height:1.5;margin:8px 0}
-.gx-empty{position:absolute;top:24px;left:32px;right:32px;max-width:420px}
 .gx-view-b:not(.gx-has) .gx-nav,.gx-view-b:not(.gx-has) .gx-main,.gx-view-b:not(.gx-has) .gx-vlaw,.gx-view-b:not(.gx-has) .gx-gbar{display:none}
-.gx-view-b.gx-has .gx-empty{display:none}
 .gx-pop{position:fixed;z-index:50;width:380px;max-width:calc(100vw - 16px);max-height:60vh;overflow:auto;background:var(--page);color:var(--ink);border:1px solid var(--fieldline);border-radius:8px;box-shadow:0 8px 28px var(--shadow);padding:14px 16px;font-family:Verdana,Geneva,sans-serif;font-size:12px;line-height:1.45}
 .gx-pop-t{font-weight:700;margin-bottom:6px;color:var(--head)}
 .gx-pop p{margin:0 0 6px;text-wrap:pretty}

@@ -24,6 +24,7 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 #### Parallelansicht
 - Zwei Gesetze können nebeneinander geöffnet werden
 - Manuell (über die Linkvorschau) oder per Hotkey (⌥-Klick (Mac) bzw. Alt-Klick (Windows)) möglich
+- Aus der Suche: zB `253 zpo` eingeben und mit ⌥ + Enter (Mac) bzw. Alt + Enter (Windows) rechts daneben öffnen
 
 #### Suchfunktion
 - **Suche nach einzelnen Normen.** zB `823 bgb`, `253 zpo`, `20 gg`. Innerhalb desselben Gesetzes genügt die Zahl (zB genügt im BGB die Eingabe von `823` um sofort zu § 823 BGB zu springen).
