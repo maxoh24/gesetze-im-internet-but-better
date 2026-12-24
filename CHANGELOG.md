@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.5.3 (24.12.2026)
+**Fehlerbehebungen**
+- Die Griffe zum Verschieben der Spalten sind höher und dadurch leichter zu treffen.
+- Der Scrollbalken hat wieder die normale Größe und das normale Aussehen des Browsers.
+- Parallelansicht: Der Gesetzesname wurde bei sichtbarem Scrollbalken unnötig gekürzt.
+
 ## 1.5.2 (24.12.2026)
 **Fehlerbehebungen**
 - Das Suchfeld der Einzelansicht hat eine feste Breite und bleibt am rechten Rand, egal wie breit das Fenster ist.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.2
+// @version      1.5.3
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.3', neu: [] },
     { v: '1.5.2', neu: [] },
     { v: '1.5.1', neu: [] },
     { v: '1.5.0', neu: [
@@ -2643,9 +2644,9 @@
 
   const CSS = SWITCH_CSS + `
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
-:root{--thumb:#c3c3bd;--star:#f0b400;--clock:#1a9a8a;--page:#fff;--ink:#333;--head:#1b1b19;--mute:#6b6b66;--faint:#888;--line:#ecebe6;--field:#f7f7f4;--fieldline:#e2e1dc;
+:root{--star:#f0b400;--clock:#1a9a8a;--page:#fff;--ink:#333;--head:#1b1b19;--mute:#6b6b66;--faint:#888;--line:#ecebe6;--field:#f7f7f4;--fieldline:#e2e1dc;
 --box:#f4f6fa;--boxline:#dfe5ef;--link:#1e40af;--ul:rgba(30,64,175,.6);--hl:#e6ecf7;--hlt:#fdf0b6;--dash:var(--faint);--shadow:rgba(0,0,0,.12);color-scheme:light}
-:root[data-gx-theme="dark"]{--thumb:#544c42;--star:#e6b93f;--clock:#5fbfae;--page:#1e1b17;--ink:#d3c9bb;--head:#e8dfd1;--mute:#a89d8f;--faint:#958a7c;--line:#2f2a24;--field:#27231e;--fieldline:#37312a;
+:root[data-gx-theme="dark"]{--star:#e6b93f;--clock:#5fbfae;--page:#1e1b17;--ink:#d3c9bb;--head:#e8dfd1;--mute:#a89d8f;--faint:#958a7c;--line:#2f2a24;--field:#27231e;--fieldline:#37312a;
 --box:#27231e;--boxline:#37312a;--link:#8fb4e8;--ul:#8fb4e8;--hl:#332e27;--hlt:#5c4b1e;--dash:#e0b45c;--shadow:rgba(0,0,0,.5);color-scheme:dark}
 [data-gx-theme="dark"] .gx-switch{background:var(--field);border-color:var(--fieldline);color:var(--ink)}
 [data-gx-theme="dark"] .gx-switch[aria-checked="true"] .gx-switch-k{background:var(--link)}
@@ -2697,9 +2698,9 @@ body.gx{overflow:hidden}
 .gx-view-b .gx-nav{border-right:0;border-left:1px solid var(--line)}
 .gx-view.gx-nav-hidden .gx-nav{display:none}
 /* Griffe: nur am sichtbaren Knubbel ziehen, damit der Scrollbalken daneben frei bleibt; die Greiffläche ragt vom Scrollbalken weg */
-.gx-knob{position:absolute;top:50%;margin-top:-24px;height:48px;width:16px;cursor:col-resize;z-index:4;touch-action:none}
+.gx-knob{position:absolute;top:50%;margin-top:-36px;height:72px;width:16px;cursor:col-resize;z-index:4;touch-action:none}
 .gx-grip{right:-13px}.gx-grip-l,.gx-pgrip{right:auto;left:-4px}
-.gx-knob span{display:block;box-sizing:border-box;width:6px;height:48px;border-radius:3px;background:var(--boxline);border:1px solid var(--fieldline)}
+.gx-knob span{display:block;box-sizing:border-box;width:6px;height:72px;border-radius:3px;background:var(--boxline);border:1px solid var(--fieldline)}
 .gx-knob:hover span,.gx-resizing .gx-knob:active span{background:var(--faint)}
 .gx-resizing{cursor:col-resize;user-select:none}
 .gx-crumb{padding:18px 20px 8px 28px;font-size:12px;color:var(--mute);line-height:1.5}
@@ -2722,7 +2723,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-cl{padding-left:16px}.gx-cr{justify-content:flex-end;padding:0 16px;margin-right:calc(-1*var(--sb,0px))}.gx-split .gx-cl{padding:0}.gx-split .gx-cr{justify-content:flex-end;padding:0;margin:0}
 .gx-view .gx-sbtn{display:none}.gx-split .gx-pbtn{width:32px}.gx-split .gx-sbtn,.gx-slim .gx-sbtn{display:flex;width:auto;gap:5px;padding:0 6px}.gx-sbtn kbd{font:inherit;font-size:11px;line-height:14px;border:1px solid var(--fieldline);border-radius:4px;padding:0 5px;color:var(--faint)}
 .gx-split .gx-cbar{grid-template-columns:82px minmax(0,1fr) 82px;gap:6px;padding:0 calc(12px + var(--sb,0px)) 0 12px}.gx-split .gx-vlaw{font-size:14px;max-width:100%}
-.gx-cbar .gx-search:not(.gx-sopen){width:200px}.gx-slim .gx-cbar{grid-template-columns:98px minmax(0,1fr) 98px}.gx-split .gx-search,.gx-slim .gx-search{display:none}.gx-view .gx-search.gx-sopen{display:flex;position:fixed;z-index:62;max-width:none;height:40px;box-sizing:border-box;background:var(--page);box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.gx-cbar .gx-search:not(.gx-sopen){width:200px}body:not(.gx-split) .gx-slim .gx-cbar{grid-template-columns:98px minmax(0,1fr) 98px}.gx-split .gx-search,.gx-slim .gx-search{display:none}.gx-view .gx-search.gx-sopen{display:flex;position:fixed;z-index:62;max-width:none;height:40px;box-sizing:border-box;background:var(--page);box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .gx-view .gx-search:not(.gx-sopen) input{color:transparent}.gx-sopen input{font-size:15px}.gx-sopen kbd{display:none}.gx-sopen .gx-sres{left:0;right:0;width:auto;max-width:none}
 .gx-tip{position:fixed;z-index:70;padding:5px 9px;border-radius:6px;background:var(--head);color:var(--page);font-size:12px;font-weight:500;white-space:nowrap;pointer-events:none;animation:gx-in .12s ease-out}
 .gx-scrim{position:fixed;inset:0;z-index:61;background:rgba(10,14,24,.45);animation:gx-in .12s ease-out}@keyframes gx-in{from{opacity:0}}
@@ -2794,8 +2795,6 @@ a.gx-g:hover{text-decoration:underline}
 .gx-gnav.gx-off{opacity:.3;pointer-events:none}
 .gx-mainwrap{flex:1;min-height:0;position:relative}
 .gx-main{contain:strict;scrollbar-gutter:stable;position:absolute;inset:0;overflow-y:auto;padding:0 0 40px;overscroll-behavior:contain}
-.gx-main::-webkit-scrollbar,.gx-toc::-webkit-scrollbar{width:13px}.gx-main::-webkit-scrollbar-track{border-left:1px solid var(--line)}
-.gx-main::-webkit-scrollbar-thumb,.gx-toc::-webkit-scrollbar-thumb{min-height:60px;border:3px solid transparent;border-radius:7px;background:var(--thumb) content-box}.gx-main::-webkit-scrollbar-thumb:hover,.gx-toc::-webkit-scrollbar-thumb:hover{background-color:var(--faint)}
 .gx-bars{position:sticky;top:0;z-index:3;background:var(--page)}
 .gx-stream{box-sizing:border-box;max-width:840px;padding:12px 40px 0;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 /* Normkästen */
