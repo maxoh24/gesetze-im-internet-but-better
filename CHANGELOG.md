@@ -1,6 +1,6 @@
 # Änderungen
 
-## Noch nicht veröffentlicht
+## 1.5.0 (24.12.2026)
 **Neu**
 - Startseite: Suche, Favoriten, die 5 zuletzt geöffneten Gesetze, wichtige Gesetze für Studium und Referendariat und ein Überblick über die Features.
 - Favoriten und Verlauf stehen in der Normansicht auch in der obersten Zeile, ein Klick wechselt das Gesetz. Favoriten hinzufügen und entfernen geht auf der Startseite; das Häuschen oben links führt dorthin.
@@ -11,6 +11,7 @@
 - Aufgeräumte obere Leiste: Startseite, Parallelansicht und Nachtmodus sind nur noch Symbole. Norm, Abschnitt und Gesamt stehen jetzt direkt über dem Gesetzestext.
 - Einstellungen und Favoriten bleiben erhalten, wenn Cookies und Websitedaten gelöscht werden. Der Verlauf wird dabei mitgelöscht.
 - Nachtmodus: In den Optionen lässt sich einstellen, ob er automatisch dem System folgt.
+- Verweise sind vollständig verlinkt, auch in Aufzählungen: In „§§ 440, 323 und 326 Abs. 5“ gehört „Abs. 5“ jetzt zum Link. Dasselbe gilt für „Buchstabe a und b“, „zweiter Halbsatz“, „erste Alternative“ usw.
 
 **Fehlerbehebungen**
 - Spaltenbreiten lassen sich auch bei zwei großen Gesetzen in der Gesamtansicht flüssig ziehen, und zwar nur noch am Griff in der Mitte. Der Scrollbalken daneben ist dadurch gut erreichbar.

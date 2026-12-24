@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.4.1
+// @version      1.5.0
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -23,6 +23,13 @@
   // Hinweis nach einem Update: bei jeder Version oben einen Eintrag ergänzen.
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   const RELEASES = [
+    { v: '1.5.0', neu: [
+      'Startseite mit Suche, Favoriten, Verlauf und den wichtigsten Gesetzen.',
+      'Favoriten und Verlauf in der obersten Zeile zum schnellen Wechseln.',
+      'Parallelansicht: eigene Suche und eigene Ansicht (Norm, Abschnitt, Gesamt) auf jeder Seite.',
+      'Aufgeräumte Leiste und eine kurze Einführung über das „?“ oben rechts.',
+      'Einstellungen und Favoriten bleiben auch nach dem Löschen der Websitedaten erhalten.'
+    ], fix: true },
     { v: '1.4.1', neu: [], fix: true },
     { v: '1.4.0', neu: ['Nach Updates erscheint dieser Hinweis, was neu ist.'] },
     { v: '1.3.0', neu: ['↑/↓ springen in der Abschnitts- und Gesamtansicht genau eine Norm weiter, ←/→ zum nächsten Abschnitt.'] },
@@ -393,25 +400,31 @@
       let pos = re.lastIndex;
       const items = [];
       let state = 'norm', lastNorm = null, absJust = false, prev = null;
-      const tok = /^(\s*)(\d+[a-z]?\b|Abs\.|Absatz|Satz|S\.|Nr\.|Nummer|Buchst(?:abe|\.)\s+[a-z]{1,2}\b|Buchstabe|Buchst\.|Halbsatz|Hs\.|bis|und|oder|sowie|,)/;
+      // Zusätze zur Norm: Absatz, Satz, Nummer, Buchstabe(n), „zweiter Halbsatz“, „erste Alternative“, „ff.“ …
+      const tok = /^(\s*)(\d+[a-z]?\b|ff?\.|Abs\.|Absatz(?:es)?\b|Absätzen?\b|Unterabsatz\b|Unterabs\.|Satz(?:es)?\b|Sätzen?\b|S\.|Nrn?\.|Nummern?\b|(?:Doppelb|B)uchst(?:aben?\b|\.)|(?:erste|zweite|dritte|vierte)[rnsm]?(?=\s+(?:Halbs|Alternative|Alt\.|Variante|Var\.|Unterabs))|Halbsatz(?:es)?\b|Halbs\.|Hs\.|Alternativen?\b|Alt\.|Varianten?\b|Var\.|bis\b|und\b|oder\b|sowie\b|,)/;
+      const letter = /^(\s*)([a-z]|([a-z])\3)\b(?!\.\s?[a-zA-Z]\.)/;
+      const isConn = w => /^(bis|und|oder|sowie|,)$/.test(w);
       let t;
-      while ((t = tok.exec(text.slice(pos)))) {
+      while ((t = (state === 'let' && letter.exec(text.slice(pos))) || tok.exec(text.slice(pos)))) {
         const word = t[2];
         const wStart = pos + t[1].length;
+        const conn = isConn(word), digit = /^\d/.test(word);
+        if (/^ff?\.$/.test(word) && !(state === 'norm' && /^\d/.test(prev || ''))) break;
         // „§ 218 und Absatz 4 Satz 2“: Qualifier direkt nach Konjunktion, obwohl die Norm noch keinen hatte → neuer (interner) Verweis
-        if (!/^\d|^(bis|und|oder|sowie|,)$/.test(word) && /^(und|oder|sowie|,)$/.test(prev || '') && lastNorm && !lastNorm.q) break;
-        if (!/^\d|^(bis|und|oder|sowie|,)$/.test(word) && lastNorm) lastNorm.q = true;
-        if (/^\d/.test(word)) {
+        if (!digit && !conn && isConn(prev || '') && lastNorm && !lastNorm.q) break;
+        if (!digit && !conn && lastNorm && !/^ff?\.$/.test(word)) lastNorm.q = true;
+        if (digit) {
           if (state === 'norm') { lastNorm = { s: wStart, e: wStart + word.length, num: word, abs: null }; items.push(lastNorm); }
           else if (state === 'abs' && lastNorm && lastNorm.abs == null) { lastNorm.abs = word; absJust = true; }
           else if (absJust && prev === 'bis' && lastNorm) { lastNorm.absTo = word; absJust = false; }
           else absJust = false;
           if (state !== 'norm') state = 'qual';
-        } else if (/^(Abs\.|Absatz)$/.test(word)) state = 'abs';
-        else if (/^(bis|und|oder|sowie|,)$/.test(word)) { /* Zustand bleibt */ }
-        else { state = 'qual'; absJust = false; }
+        } else if (/^(Abs\.|Abs[aä]tz)/.test(word)) state = 'abs';
+        else if (conn || /^ff?\.$/.test(word)) { /* Zustand bleibt */ }
+        else { state = /uchst/.test(word) || (state === 'let' && /^[a-z]{1,2}$/.test(word)) ? 'let' : 'qual'; absJust = false; }
         prev = word;
         pos = wStart + word.length;
+        if (!conn && lastNorm) lastNorm.e = pos; // der Link umfasst die Zusätze der Norm
       }
       let end = pos;
       const tail = text.slice(start, end).match(/(\s*(?:,|bis|und|oder|sowie))+\s*$/);
@@ -498,7 +511,7 @@
         // § bleibt unverlinkt; bei nur einer Norm samt Abs./Satz verlinken, sonst nur die Nummern
         const e = r.items.length === 1 ? r.end : it.e;
         frag.append(text.slice(p, it.s));
-        const a = el('a', { href: normUrl(slug, it.num, r.isArt, artNum), class: 'gx-ref', 'data-abs': it.abs ? it.abs + (it.absTo ? '-' + it.absTo : '') : '', text: text.slice(it.s, e) });
+        const a = el('a', { href: normUrl(slug, it.num, r.isArt, artNum), class: 'gx-ref' + (e - it.s > 24 ? ' gx-long' : ''), 'data-abs': it.abs ? it.abs + (it.absTo ? '-' + it.absTo : '') : '', text: text.slice(it.s, e) });
         frag.append(a);
         if (sameArt) own.push(a);
         p = e;
@@ -2558,7 +2571,10 @@
     try {
       if (v === undefined) {
         const g = gmStore(k) ? GM_getValue(k, null) : null;
-        return g != null ? String(g) : localStorage.getItem(k);
+        if (g != null) return String(g);
+        const l = localStorage.getItem(k);
+        if (l != null && gmStore(k)) GM_setValue(k, l); // Einstellungen aus Versionen vor 1.5.0 übernehmen
+        return l;
       }
       if (gmStore(k)) GM_setValue(k, String(v));
       localStorage.setItem(k, String(v));
@@ -2619,13 +2635,14 @@ html,body.gx{margin:0;height:100%;background:var(--page);color:var(--ink);font-f
 body.gx{overflow:hidden}
 .gx a{color:var(--link);text-decoration:none}
 .gx-ref{white-space:nowrap;text-decoration:underline!important;text-decoration-color:var(--ul)!important;text-decoration-thickness:1px;text-underline-offset:3px}
+.gx-ref.gx-long{white-space:normal}
 .gx-ref:hover{text-decoration-color:var(--link)!important;text-decoration-thickness:2px}
 .gx svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 /* Obere Leiste: nur globale Einstellungen */
-.gx-head{position:relative;z-index:20;height:52px;background:var(--page);border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:center;gap:16px;padding:0 20px}
+.gx-head{position:relative;z-index:20;height:52px;background:var(--page);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:20px;padding:0 20px}
 .gx-head-l,.gx-head-r{display:flex;align-items:center;gap:10px;min-width:0}
-.gx-head-r{grid-column:3;justify-content:flex-end}
-.gx-hlaws{grid-column:2;min-width:0;display:flex;justify-content:center;gap:18px}
+.gx-head-l,.gx-head-r{flex-shrink:0}.gx-head-r{margin-left:auto}
+.gx-hlaws{min-width:0;display:flex;gap:18px}
 .gx-hgroup{display:flex;align-items:center;gap:6px;min-width:0;flex-shrink:1}.gx-hgroup+.gx-hgroup{flex-shrink:50}
 .gx-hicon{display:flex}.gx-hi-star{color:var(--star)}.gx-hi-star svg{fill:currentColor}.gx-hi-clock{color:var(--clock)}.gx-hicon svg{width:14px;height:14px}
 .gx-hlist{display:flex;flex-wrap:wrap;gap:0 2px;height:26px;overflow:hidden;min-width:0}
