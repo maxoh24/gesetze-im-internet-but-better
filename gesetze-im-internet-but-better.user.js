@@ -1404,7 +1404,23 @@
   let viewA = null, viewB = null, activeView = null;
   // zuletzt benutzte Ansicht: dorthin gehen Tasten und die Gesetze der oberen Leiste
   const setActive = v => { activeView = v; };
-  const ALT = /Mac/.test(navigator.platform || '') ? '⌥' : 'Alt';
+  const MAC = /Mac/.test(navigator.platform || '');
+  const ALT = MAC ? '⌥' : 'Alt';
+  if (MAC) {
+    document.documentElement.classList.add('gx-mac');
+    // Klick auf die gezeichneten Pfeile (oberste und unterste 16 px des Scrollbalkens)
+    document.addEventListener('mousedown', e => {
+      const b = e.target;
+      if (e.button || !b.matches || !b.matches('.gx-main, .gx-toc, .gx-home') || b.offsetWidth - b.clientWidth < 10) return;
+      const r = b.getBoundingClientRect();
+      if (e.clientX < r.right - 15) return;
+      const dir = e.clientY < r.top + 16 ? -1 : e.clientY > r.bottom - 16 ? 1 : 0;
+      if (!dir) return;
+      e.preventDefault();
+      b.dispatchEvent(new WheelEvent('wheel', { deltaY: 0 })); // gilt wie Scrollen von Hand
+      b.scrollBy({ top: dir * 60, behavior: 'smooth' });
+    }, true);
+  }
 
   function createView(isMain) {
     const v = { isMain, url: null, N: null, prevTarget: null, nextTarget: null, userScrolled: false, loadId: 0 };
@@ -2800,9 +2816,12 @@ a.gx-g:hover{text-decoration:underline}
 .gx-main{contain:strict;scrollbar-gutter:stable;position:absolute;inset:0;overflow-y:auto;padding:0 0 40px;overscroll-behavior:contain}
 /* Scrollbalken mit Pfeilen oben und unten, auf jedem System gleich (Firefox behält seine eigenen) */
 .gx-main::-webkit-scrollbar,.gx-toc::-webkit-scrollbar,.gx-home::-webkit-scrollbar{width:15px}.gx-main::-webkit-scrollbar-track,.gx-toc::-webkit-scrollbar-track,.gx-home::-webkit-scrollbar-track{background:var(--page)}
-.gx-main::-webkit-scrollbar-thumb,.gx-toc::-webkit-scrollbar-thumb,.gx-home::-webkit-scrollbar-thumb{min-height:18px;border:3px solid transparent;border-radius:8px;background:var(--thumb) content-box}.gx-main::-webkit-scrollbar-thumb:hover,.gx-toc::-webkit-scrollbar-thumb:hover,.gx-home::-webkit-scrollbar-thumb:hover{background-color:var(--mute)}
+.gx-main::-webkit-scrollbar-thumb,.gx-toc::-webkit-scrollbar-thumb,.gx-home::-webkit-scrollbar-thumb{min-height:24px;border:3px solid transparent;border-radius:8px;background:var(--thumb) content-box}.gx-main::-webkit-scrollbar-thumb:hover,.gx-toc::-webkit-scrollbar-thumb:hover,.gx-home::-webkit-scrollbar-thumb:hover{background-color:var(--mute)}
 .gx-main::-webkit-scrollbar-button:vertical,.gx-toc::-webkit-scrollbar-button:vertical,.gx-home::-webkit-scrollbar-button:vertical{height:16px;background:var(--sbup) center/15px no-repeat}.gx-main::-webkit-scrollbar-button:vertical:increment,.gx-toc::-webkit-scrollbar-button:vertical:increment,.gx-home::-webkit-scrollbar-button:vertical:increment{background-image:var(--sbdown)}
 .gx-main::-webkit-scrollbar-button:vertical:start:increment,.gx-toc::-webkit-scrollbar-button:vertical:start:increment,.gx-home::-webkit-scrollbar-button:vertical:start:increment,.gx-main::-webkit-scrollbar-button:vertical:end:decrement,.gx-toc::-webkit-scrollbar-button:vertical:end:decrement,.gx-home::-webkit-scrollbar-button:vertical:end:decrement{display:none}
+/* macOS kennt keine Pfeile am Scrollbalken: dort als Hintergrund gezeichnet, die Klicks übernimmt arrowClicks() */
+.gx-mac .gx-main::-webkit-scrollbar,.gx-mac .gx-toc::-webkit-scrollbar,.gx-mac .gx-home::-webkit-scrollbar{background:var(--sbup) center top/15px 16px no-repeat,var(--sbdown) center bottom/15px 16px no-repeat,var(--page)}.gx-mac .gx-main::-webkit-scrollbar-track,.gx-mac .gx-toc::-webkit-scrollbar-track,.gx-mac .gx-home::-webkit-scrollbar-track{background:none;margin:16px 0}
+.gx-bars::before,.gx-crumb::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:8px;background:var(--page)}
 .gx-bars{position:sticky;top:0;z-index:3;background:var(--page)}
 .gx-stream{box-sizing:border-box;max-width:840px;padding:12px 40px 0;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 /* Normkästen */
