@@ -17,7 +17,7 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 - **Verlinkte §§.** Verweise auf Paragraphen sind nun verlinkt.
 - **Vorschau.** Beim Hovern mit der Maus über einen Verweis erscheint eine absatzgenaue Vorschau der Norm, auf die verwiesen wird.
 - **Interne Verweise.** Beim Hovern über Verweise innerhalb einer Norm wird die entsprechende Stelle / werden die entsprechenden Stellen farbig hervorgehoben. Ein Klick springt zur Stelle; der Pfeil-Knopf daneben führt zurück zum Verweis.
-- **Gesamtansicht.** Oben links auf „Gesamt“ klicken: Das ganze Gesetz steht untereinander, direkt an der Stelle der aktuellen Norm; das Inhaltsverzeichnis läuft beim Scrollen mit.
+- **Gesamtansicht.** Über der Norm auf „Gesamt“ klicken: Das ganze Gesetz steht untereinander, direkt an der Stelle der aktuellen Norm; das Inhaltsverzeichnis läuft beim Scrollen mit.
 - **(optional) Verlinkte Legaldefinitionen.** In den Einstellungen können verlinkte Legaldefinitionen an-/ausgeschaltet werden. Standard: Aus. Sehr häufige Grundbegriffe (zB Anspruch, Erbe, Abtretung) lassen sich gesondert einblenden.
 - **(optional) Punktgenaue Normzitate.** Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz-, Satz- oder Listennummer die genaue Fundstelle, zB `§ 356 Abs. 5 Nr. 2 lit. b BGB`. Kopiert man anschließend den Link aus der Adresszeile und ruft ihn später wieder auf, wird die ausgewählte Stelle für einen kurzen Moment farblich hervorgehoben, um das Auffinden zu erleichtern.  
 

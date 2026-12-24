@@ -1506,16 +1506,19 @@
       else if (isMain) location.href = u;
       else { v.leaveSearch(); openLaw(u.split('/')[1]); }
     } }, icon('search'), v.input, el('kbd', { text: '/' }), v.sres);
-    // Parallelansicht: nur ein kleiner Knopf, das Feld erscheint im Vordergrund über der jeweiligen Seite
+    // Das Feld geht an Ort und Stelle auf (aus dem kleinen Feld bzw. der Lupe heraus), der Rest wird abgedunkelt
     let scrim = null;
     v.openSearch = () => {
-      if (viewB && !HOME && !scrim) {
-        const r = v.main.getBoundingClientRect(), s = v.root.getBoundingClientRect(), w = Math.min(560, s.width - 32);
-        form.style.width = w + 'px';
-        form.style.left = Math.round(Math.max(s.left + 16, Math.min(s.right - w - 16, r.left + r.width / 2 - w / 2))) + 'px';
+      if (!HOME && !scrim) {
+        const t = (form.offsetWidth ? form : sBtn).getBoundingClientRect(), s = v.root.getBoundingClientRect();
+        const fromRight = t.left + t.width / 2 > s.left + s.width / 2;
+        const w = Math.min(560, s.width - 32, Math.max(380, fromRight ? t.right - s.left - 16 : s.right - t.left - 16));
+        const left = Math.max(s.left + 16, Math.min(s.right - w - 16, fromRight ? t.right - w : t.left));
+        form.style.width = w + 'px'; form.style.left = left + 'px'; form.style.top = t.top + t.height / 2 - 20 + 'px';
         scrim = el('div', { class: 'gx-scrim', onclick: () => v.leaveSearch() });
         document.body.append(scrim);
         form.classList.add('gx-sopen');
+        if (form.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) form.animate([{ left: t.left + 'px', width: t.width + 'px' }, { left: left + 'px', width: w + 'px' }], { duration: 170, easing: 'cubic-bezier(.2,.7,.2,1)' });
       }
       v.input.focus(); v.input.select();
     };
@@ -1524,8 +1527,11 @@
     v.closeSearch = () => {
       if (!scrim) return;
       scrim.remove(); scrim = null;
-      form.classList.remove('gx-sopen'); form.style.width = form.style.left = '';
+      form.classList.remove('gx-sopen'); form.style.width = form.style.left = form.style.top = '';
     };
+    form.addEventListener('click', e => { if (e.target.closest('svg, kbd') || e.target === form) v.input.focus(); });
+    v.input.addEventListener('focus', () => { if (!HOME && !scrim) v.openSearch(); });
+    window.addEventListener('resize', () => { if (scrim) v.leaveSearch(); });
     v.input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== v.input) v.closeSearch(); }, 120));
     const sBtn = el('button', { type: 'button', class: 'gx-pbtn gx-sbtn', 'aria-label': 'Suche öffnen', title: 'Paragraph, Gesetz oder Stichwort', onclick: () => v.openSearch() }, icon('search'), el('kbd', { text: '/' }));
     const tocBtn = el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Inhaltsverzeichnis ein- oder ausblenden', title: 'Inhaltsverzeichnis', onclick: v.toggleNav }, icon('list'));
@@ -1539,9 +1545,15 @@
     v.nextArrow = el('a', { class: 'gx-gnav gx-off', href: '#' }, icon('right'));
     v.groupLabel = el('span', { class: 'gx-glabel' });
     v.gbar = el('div', { class: 'gx-gbar' }, v.prevArrow, v.groupLabel, v.nextArrow);
-    // mit Parallelansicht hat jede Seite ihren eigenen Umschalter, der in der oberen Leiste ist dann ausgeblendet
+    // Umschalter Norm / Abschnitt / Gesamt
     v.mbar = el('div', { class: 'gx-mbar' }, modeSeg(v));
     v.col = el('div', { class: 'gx-col' }, v.cbar, v.mbar, v.gbar, v.mainWrap);
+    // Das Suchfeld steht im Rand neben dem Normkasten; ist der zu schmal, bleibt nur die Lupe. --sb: Breite des Scrollbalkens
+    if (!HOME && typeof ResizeObserver === 'function') new ResizeObserver(() => {
+      v.root.classList.toggle('gx-slim', (v.col.clientWidth - 760) / 2 < 110);
+      const sb = v.main.offsetWidth - v.main.clientWidth + 'px';
+      if (v.col.style.getPropertyValue('--sb') !== sb) v.col.style.setProperty('--sb', sb);
+    }).observe(v.col);
 
     if (!isMain) {
       const setPane = x => { v.root.style.flexBasis = x + 'px'; };
@@ -1986,13 +1998,12 @@
     setActive(viewA);
 
     // Obere Leiste: nur Einstellungen, die für beide Seiten gelten
-    const seg = modeSeg(viewA);
-    const splitBtn = el('button', { class: 'gx-hbtn gx-splitbtn', type: 'button', 'aria-pressed': 'false', title: 'Zweites Fenster daneben öffnen', onclick: () => (viewB ? closeSplit() : openSplit(null)) },
-      icon('columns'), el('span', { text: 'Parallelansicht' }));
+    const splitBtn = el('button', { class: 'gx-hbtn gx-splitbtn', type: 'button', 'aria-pressed': 'false', 'data-tip': 'Parallelansicht', 'aria-label': 'Parallelansicht', onclick: () => (viewB ? closeSplit() : openSplit(null)) },
+      icon('columns'));
     const { themeBtn, syncTheme } = themeButton();
     const optWrap = optionsButton(() => [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); }));
     const header = el('header', { class: 'gx-head' },
-      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', title: 'Zur Startseite', 'aria-label': 'Startseite' }, icon('home'), el('span', { text: 'Startseite' })), splitBtn, seg),
+      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', 'data-tip': 'Startseite', 'aria-label': 'Startseite' }, icon('home')), splitBtn),
       lawBar = el('nav', { class: 'gx-hlaws', 'aria-label': 'Gesetze' }),
       el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true), optWrap, tourButton('norm')));
 
@@ -2133,7 +2144,7 @@
     iAuto.checked = themeAuto();
     const optPanel = el('div', { class: 'gx-optpanel', role: 'dialog', 'aria-label': 'Optionen' }, oAuto, el('hr', { class: 'gx-opthr' }), oDefs, oBasic, el('hr', { class: 'gx-opthr' }), oCite);
     optPanel.hidden = true;
-    const optBtn = el('button', { class: 'gx-hbtn gx-optbtn', type: 'button', title: 'Optionen', 'aria-label': 'Optionen', 'aria-expanded': 'false', onclick: e => {
+    const optBtn = el('button', { class: 'gx-hbtn gx-optbtn', type: 'button', 'data-tip': 'Optionen', 'aria-label': 'Optionen', 'aria-expanded': 'false', onclick: e => {
       e.stopPropagation();
       optPanel.hidden = !optPanel.hidden;
       optBtn.setAttribute('aria-expanded', String(!optPanel.hidden));
@@ -2146,16 +2157,34 @@
   const themeSyncs = [];
   const themeAuto = () => { const t = store('gx-theme'); return t !== 'dark' && t !== 'light'; };
   const themeChanged = () => { applyTheme(); themeSyncs.forEach(f => f()); };
+  // Beschriftung der Symbole: erscheint darunter, wenn die Maus einen Moment stehen bleibt
+  let tipTimer = 0, tipEl = null;
+  const hideTip = () => { clearTimeout(tipTimer); if (tipEl) { tipEl.remove(); tipEl = null; } };
+  document.addEventListener('mouseover', e => {
+    const t = e.target.closest && e.target.closest('[data-tip]');
+    if (t && e.relatedTarget && t.contains(e.relatedTarget)) return;
+    hideTip();
+    if (t) tipTimer = setTimeout(() => {
+      if (!t.isConnected) return;
+      const r = t.getBoundingClientRect();
+      tipEl = el('div', { class: 'gx-tip', text: t.dataset.tip, 'aria-hidden': 'true' });
+      document.body.append(tipEl);
+      tipEl.style.top = r.bottom + 6 + 'px';
+      tipEl.style.left = Math.max(8, Math.min(innerWidth - tipEl.offsetWidth - 8, r.left + r.width / 2 - tipEl.offsetWidth / 2)) + 'px';
+    }, 700);
+  });
+  document.addEventListener('mousedown', hideTip, true);
+  document.addEventListener('keydown', hideTip, true);
+
   function themeButton() {
     const themeIcon = el('span', { class: 'gx-ticon' });
-    const themeLabel = el('span', { class: 'gx-tlabel' });
-    const themeBtn = el('button', { class: 'gx-hbtn gx-themebtn', type: 'button', onclick: () => { store('gx-theme', isDark() ? 'light' : 'dark'); themeChanged(); } }, themeIcon, themeLabel);
+    const themeBtn = el('button', { class: 'gx-hbtn gx-themebtn', type: 'button', onclick: () => { store('gx-theme', isDark() ? 'light' : 'dark'); themeChanged(); } }, themeIcon);
     const syncTheme = () => {
       applyTheme();
       const dark = isDark();
       themeIcon.replaceChildren(icon(dark ? 'sun' : 'moon'));
-      themeLabel.textContent = dark ? 'Hell' : 'Dunkel';
-      themeBtn.title = dark ? 'Zum hellen Modus wechseln' : 'Zum dunklen Modus wechseln';
+      themeBtn.dataset.tip = dark ? 'Heller Modus' : 'Dunkler Modus';
+      themeBtn.setAttribute('aria-label', themeBtn.dataset.tip);
     };
     themeSyncs.push(syncTheme);
     const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -2188,7 +2217,7 @@
     ]
   };
   function tourButton(name) {
-    return el('button', { class: 'gx-hbtn gx-helpbtn', type: 'button', title: 'Kurze Einführung', 'aria-label': 'Kurze Einführung', text: '?', onclick: () => startTour(name, 0) });
+    return el('button', { class: 'gx-hbtn gx-helpbtn', type: 'button', 'data-tip': 'Kurze Einführung', 'aria-label': 'Kurze Einführung', text: '?', onclick: () => startTour(name, 0) });
   }
   function startTour(name, from) {
     if (tour) tour.end();
@@ -2281,7 +2310,7 @@
   }
 
   // ---------- Startseite ----------
-  const RECENT_MAX = 5;
+  const RECENT_MAX = 5, RECENT_KEEP = 20; // angezeigt / gemerkt (in der Leiste fallen Favoriten und offene Gesetze heraus)
   const AREAS = [
     ['Zivilrecht', { BGB: 'bgb', ZPO: 'zpo', GVG: 'gvg', HGB: 'hgb', GmbHG: 'gmbhg', InsO: 'inso', StVG: 'stvg', StVO: 'stvo_2013', ProdHaftG: 'prodhaftg_2026' }],
     ['Strafrecht', { StGB: 'stgb', StPO: 'stpo', JGG: 'jgg', OWiG: 'owig_1968', BtMG: 'btmg_1981', KCanG: 'kcang', BZRG: 'bzrg' }],
@@ -2311,7 +2340,7 @@
   function noteRecent(slug, abbr) {
     const l = readList('gx-recent');
     if (l[0] && l[0][0] === slug) return;
-    store('gx-recent', JSON.stringify([[slug, lawLabel(slug, abbr)], ...l.filter(x => x[0] !== slug)].slice(0, RECENT_MAX)));
+    store('gx-recent', JSON.stringify([[slug, lawLabel(slug, abbr)], ...l.filter(x => x[0] !== slug)].slice(0, RECENT_KEEP)));
   }
 
   // Obere Leiste der Normansicht: Favoriten und Verlauf zum schnellen Wechseln.
@@ -2332,9 +2361,9 @@
         else if (right) openSplit(u); else v.go(u);
       } });
     };
-    const group = (name, ic, l) => l.length ? [el('div', { class: 'gx-hgroup', role: 'group', 'aria-label': name }, el('span', { class: 'gx-hicon', title: name }, icon(ic)), el('div', { class: 'gx-hlist' }, ...l.map(chip)))] : [];
-    lawBar.replaceChildren(...group('Favoriten', 'star', readList('gx-favs')),
-      ...group('Verlauf', 'clock', readList('gx-recent').filter(x => !isFav(x[0]) && !open.includes(x[0]))));
+    const group = (name, ic, l) => l.length ? [el('div', { class: 'gx-hgroup', role: 'group', 'aria-label': name }, el('span', { class: 'gx-hicon gx-hi-' + ic, 'data-tip': name }, icon(ic)), el('div', { class: 'gx-hlist' }, ...l.map(chip)))] : [];
+    lawBar.replaceChildren(...group('Favoriten', 'star', readList('gx-favs').slice(0, RECENT_MAX)),
+      ...group('Verlauf', 'clock', readList('gx-recent').filter(x => !isFav(x[0]) && !open.includes(x[0])).slice(0, RECENT_MAX)));
   }
 
   function buildHome() {
@@ -2402,7 +2431,7 @@
       return el('span', { class: 'gx-favpick' }, inp, list);
     };
     const drawRecent = () => {
-      const l = readList('gx-recent');
+      const l = readList('gx-recent').slice(0, RECENT_MAX);
       recent.replaceChildren(...(l.length ? [...l.map(([slug, label]) => lawLink(slug, label)),
         el('button', { type: 'button', class: 'gx-law gx-favadd', text: 'Verlauf löschen', onclick: () => { store('gx-recent', '[]'); drawRecent(); } })] : [el('span', { class: 'gx-hempty', text: 'Noch kein Gesetz geöffnet' })]));
     };
@@ -2579,9 +2608,9 @@
 
   const CSS = SWITCH_CSS + `
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
-:root{--page:#fff;--ink:#333;--head:#1b1b19;--mute:#6b6b66;--faint:#888;--line:#ecebe6;--field:#f7f7f4;--fieldline:#e2e1dc;
+:root{--star:#f0b400;--clock:#1a9a8a;--page:#fff;--ink:#333;--head:#1b1b19;--mute:#6b6b66;--faint:#888;--line:#ecebe6;--field:#f7f7f4;--fieldline:#e2e1dc;
 --box:#f4f6fa;--boxline:#dfe5ef;--link:#1e40af;--ul:rgba(30,64,175,.6);--hl:#e6ecf7;--hlt:#fdf0b6;--dash:var(--faint);--shadow:rgba(0,0,0,.12);color-scheme:light}
-:root[data-gx-theme="dark"]{--page:#1e1b17;--ink:#d3c9bb;--head:#e8dfd1;--mute:#a89d8f;--faint:#958a7c;--line:#2f2a24;--field:#27231e;--fieldline:#37312a;
+:root[data-gx-theme="dark"]{--star:#e6b93f;--clock:#5fbfae;--page:#1e1b17;--ink:#d3c9bb;--head:#e8dfd1;--mute:#a89d8f;--faint:#958a7c;--line:#2f2a24;--field:#27231e;--fieldline:#37312a;
 --box:#27231e;--boxline:#37312a;--link:#8fb4e8;--ul:#8fb4e8;--hl:#332e27;--hlt:#5c4b1e;--dash:#e0b45c;--shadow:rgba(0,0,0,.5);color-scheme:dark}
 [data-gx-theme="dark"] .gx-switch{background:var(--field);border-color:var(--fieldline);color:var(--ink)}
 [data-gx-theme="dark"] .gx-switch[aria-checked="true"] .gx-switch-k{background:var(--link)}
@@ -2597,7 +2626,7 @@ body.gx{overflow:hidden}
 .gx-head-l,.gx-head-r{display:flex;align-items:center;gap:10px;min-width:0}
 .gx-hlaws{flex:1;min-width:0;display:flex;justify-content:center;gap:18px}
 .gx-hgroup{display:flex;align-items:center;gap:6px;min-width:0;flex-shrink:1}.gx-hgroup+.gx-hgroup{flex-shrink:50}
-.gx-hicon{display:flex;color:var(--faint)}.gx-hicon svg{width:14px;height:14px}
+.gx-hicon{display:flex}.gx-hi-star{color:var(--star)}.gx-hi-star svg{fill:currentColor}.gx-hi-clock{color:var(--clock)}.gx-hicon svg{width:14px;height:14px}
 .gx-hlist{display:flex;flex-wrap:wrap;gap:0 2px;height:26px;overflow:hidden;min-width:0}
 .gx-hlaw{height:26px;line-height:26px;padding:0 7px;border-radius:6px;font-size:12.5px;font-weight:500;color:var(--mute)!important;text-decoration:none!important;white-space:nowrap}
 .gx-hlaw:hover{background:var(--field);color:var(--head)!important}.gx-hlaw.gx-cur{background:var(--box);color:var(--head)!important}
@@ -2605,13 +2634,13 @@ body.gx{overflow:hidden}
 .gx-seg button{border:0;background:var(--page);font:inherit;font-size:13px;font-weight:500;color:var(--mute);padding:0 14px;cursor:pointer}
 .gx-seg button+button{border-left:1px solid var(--fieldline)}
 .gx-seg button[aria-pressed="true"]{background:var(--box);color:var(--head)}
-.gx-mbar{display:none;justify-content:center;padding:8px 16px 0;flex-shrink:0}.gx-split .gx-mbar{display:flex}.gx-split .gx-view-b:not(.gx-has) .gx-mbar,.gx-split .gx-head .gx-seg{display:none}
+.gx-mbar{display:flex;justify-content:center;padding:8px calc(16px + var(--sb,0px)) 0 16px;flex-shrink:0}.gx-view-b:not(.gx-has) .gx-mbar{display:none}
 .gx-mbar .gx-seg{height:15px;border-radius:4px;overflow:visible}
 .gx-mbar .gx-seg button{position:relative;font-size:10.5px;line-height:13px;padding:0 9px}.gx-mbar .gx-seg button::after{content:'';position:absolute;inset:-6px 0}
 .gx-mbar .gx-seg button:first-child{border-radius:3px 0 0 3px}.gx-mbar .gx-seg button:last-child{border-radius:0 3px 3px 0}
 .gx-hbtn{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--fieldline);border-radius:8px;background:var(--page);font:inherit;font-size:13px;font-weight:500;color:var(--mute);cursor:pointer;white-space:nowrap}
 .gx-hbtn:hover{color:var(--head)}
-.gx-optwrap{position:relative}.gx-optbtn{padding:0 9px}
+.gx-optwrap{position:relative}.gx-optbtn,.gx-homebtn,.gx-splitbtn,.gx-themebtn{padding:0;width:36px;justify-content:center}
 .gx-optpanel{position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:var(--page);border:1px solid var(--fieldline);border-radius:8px;box-shadow:0 6px 24px var(--shadow);padding:8px 4px;width:max-content}
 .gx-opt{display:flex;align-items:center;gap:9px;padding:6px 12px;font-size:13px;color:var(--ink);cursor:pointer;white-space:nowrap}
 .gx-opt input{margin:0;accent-color:var(--link)}.gx-opthr{border:0;border-top:1px solid var(--line);margin:6px 8px}.gx-opt-sub{padding-left:34px}.gx-opt.gx-dis{opacity:.45;cursor:default}
@@ -2651,13 +2680,14 @@ a.gx-g:hover{text-decoration:underline}
 .gx-n.gx-cur{color:var(--head)!important;opacity:1;background:var(--hl);margin:0 -8px;padding:5px 8px;border-radius:5px}
 /* Spalte über den Normen */
 .gx-col{flex:1;min-width:0;display:flex;flex-direction:column}
-.gx-cbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;height:56px;padding:0 16px;border-bottom:1px solid var(--line);flex-shrink:0}
+.gx-cbar{display:grid;grid-template-columns:minmax(98px,1fr) minmax(0,760px) minmax(98px,1fr);align-items:center;height:56px;padding:0 var(--sb,0px) 0 0;border-bottom:1px solid var(--line);flex-shrink:0}
 .gx-cside{display:flex;align-items:center;gap:4px;min-width:0}
-.gx-cr{justify-content:flex-end}
-body:not(.gx-split) .gx-sbtn{display:none}.gx-split .gx-pbtn{width:32px}.gx-split .gx-sbtn{display:flex;width:auto;gap:5px;padding:0 6px}.gx-sbtn kbd{font:inherit;font-size:11px;line-height:14px;border:1px solid var(--fieldline);border-radius:4px;padding:0 5px;color:var(--faint)}
-.gx-split .gx-cbar{grid-template-columns:82px minmax(0,1fr) 82px;gap:6px;padding:0 12px}.gx-split .gx-vlaw{font-size:14px;max-width:100%}
-.gx-split .gx-search{display:none}.gx-split .gx-search.gx-sopen{display:flex;position:fixed;top:120px;z-index:62;max-width:none;height:46px;box-sizing:border-box;background:var(--page);box-shadow:0 12px 40px rgba(0,0,0,.3);animation:gx-in .12s ease-out}
-.gx-sopen input{font-size:15px}.gx-sopen kbd{display:none}.gx-sopen .gx-sres{left:0;right:0;width:auto;max-width:none}
+.gx-cl{padding-left:16px}.gx-cr{justify-content:center;padding:0 16px;margin-right:calc(-1*var(--sb,0px))}.gx-split .gx-cl{padding:0}.gx-split .gx-cr{justify-content:flex-end;padding:0;margin:0}
+.gx-view .gx-sbtn{display:none}.gx-split .gx-pbtn{width:32px}.gx-split .gx-sbtn,.gx-slim .gx-sbtn{display:flex;width:auto;gap:5px;padding:0 6px}.gx-sbtn kbd{font:inherit;font-size:11px;line-height:14px;border:1px solid var(--fieldline);border-radius:4px;padding:0 5px;color:var(--faint)}
+.gx-split .gx-cbar{grid-template-columns:82px minmax(0,1fr) 82px;gap:6px;padding:0 calc(12px + var(--sb,0px)) 0 12px}.gx-split .gx-vlaw{font-size:14px;max-width:100%}
+.gx-split .gx-search,.gx-slim .gx-search{display:none}.gx-view .gx-search.gx-sopen{display:flex;position:fixed;z-index:62;max-width:none;height:40px;box-sizing:border-box;background:var(--page);box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.gx-view .gx-search:not(.gx-sopen) input{color:transparent}.gx-sopen input{font-size:15px}.gx-sopen kbd{display:none}.gx-sopen .gx-sres{left:0;right:0;width:auto;max-width:none}
+.gx-tip{position:fixed;z-index:70;padding:5px 9px;border-radius:6px;background:var(--head);color:var(--page);font-size:12px;font-weight:500;white-space:nowrap;pointer-events:none;animation:gx-in .12s ease-out}
 .gx-scrim{position:fixed;inset:0;z-index:61;background:rgba(10,14,24,.45);animation:gx-in .12s ease-out}@keyframes gx-in{from{opacity:0}}
 .gx-vlaw{display:flex;gap:5px;min-width:0;font-weight:600;font-size:15px;color:var(--head)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50vw}
 .gx-vlaw:hover{text-decoration:underline}
@@ -2719,14 +2749,14 @@ body:not(.gx-split) .gx-sbtn{display:none}.gx-split .gx-pbtn{width:32px}.gx-spli
 @media (max-width:800px){.gx-hfeat{grid-template-columns:repeat(2,minmax(0,1fr))}.gx-hrow{grid-template-columns:1fr;gap:8px}}
 .gx-pbtn{width:36px;height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--mute);cursor:pointer}
 .gx-pbtn:hover{background:var(--field);color:var(--head)}
-.gx-gbar{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 16px 4px;flex-shrink:0;min-height:48px}
+.gx-gbar{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px calc(16px + var(--sb,0px)) 4px 16px;flex-shrink:0;min-height:48px}
 .gx-glabel{font-size:12.5px;font-weight:500;color:var(--mute);text-align:center;text-wrap:balance;min-width:0}
 .gx-gnav{width:34px;height:34px;flex-shrink:0;border-radius:17px;border:1px solid var(--boxline);background:var(--box);display:flex;align-items:center;justify-content:center;color:var(--ink)!important;text-decoration:none!important}
 .gx-gnav svg{width:16px;height:16px;stroke-width:3}
 .gx-gnav:hover{border-color:var(--ul)}
 .gx-gnav.gx-off{opacity:.3;pointer-events:none}
 .gx-mainwrap{flex:1;min-height:0;position:relative}
-.gx-main{contain:strict;position:absolute;inset:0;overflow-y:auto;padding:12px 40px 40px;overscroll-behavior:contain}
+.gx-main{contain:strict;scrollbar-gutter:stable;position:absolute;inset:0;overflow-y:auto;padding:12px 40px 40px;overscroll-behavior:contain}
 .gx-stream{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 /* Normkästen */
 .gx-art{background:var(--box);border:1px solid var(--boxline);border-radius:6px;padding:16px 26px 18px;font-family:Verdana,Geneva,sans-serif;color:var(--ink)}
@@ -2774,8 +2804,8 @@ div.gx-hl,dd.gx-hl{box-shadow:0 0 0 6px var(--hlt)}
 .gx-pop-acts{display:flex;gap:16px;align-items:center;margin-top:2px;font-family:Inter,system-ui,sans-serif;font-size:13px;font-weight:500}
 .gx-pop-side{border:0;background:none;padding:0;font:inherit;color:var(--link);cursor:pointer}
 .gx-pop-side:hover{text-decoration:underline}
-@media (max-width:1100px){.gx-hbtn span:not(.gx-ticon){display:none}.gx-main{padding:12px 20px 32px}}
-@media print{:root{--page:#fff;--ink:#000;--box:#fff;--boxline:#fff}body.gx{overflow:visible;height:auto}.gx-views{height:auto}.gx-main{position:static;overflow:visible;padding:0}.gx-view-b,.gx-head,.gx-nav,.gx-cbar,.gx-gnav,.gx-sib{display:none!important}}
+@media (max-width:1100px){.gx-main{padding:12px 20px 32px}}
+@media print{:root{--page:#fff;--ink:#000;--box:#fff;--boxline:#fff}body.gx{overflow:visible;height:auto}.gx-views{height:auto}.gx-main{position:static;overflow:visible;padding:0}.gx-view-b,.gx-head,.gx-nav,.gx-cbar,.gx-mbar,.gx-gnav,.gx-sib{display:none!important}}
 `;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);

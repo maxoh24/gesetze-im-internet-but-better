@@ -3,11 +3,12 @@
 ## Noch nicht veröffentlicht
 **Neu**
 - Startseite: Suche, Favoriten, die 5 zuletzt geöffneten Gesetze, wichtige Gesetze für Studium und Referendariat und ein Überblick über die Features.
-- Favoriten und Verlauf stehen in der Normansicht auch in der obersten Zeile, ein Klick wechselt das Gesetz. Favoriten hinzufügen und entfernen geht auf der Startseite; „Startseite“ oben links führt dorthin.
+- Favoriten und Verlauf stehen in der Normansicht auch in der obersten Zeile, ein Klick wechselt das Gesetz. Favoriten hinzufügen und entfernen geht auf der Startseite; das Häuschen oben links führt dorthin.
 - Kurze Einführung: Das „?“ oben rechts erklärt auf der Startseite und in der Normansicht Schritt für Schritt die wichtigsten Funktionen. Bei einer Neuinstallation startet sie einmal von selbst.
 - Parallelansicht: Links und rechts lassen sich Norm, Abschnitt und Gesamtansicht unabhängig voneinander einstellen. Der Knopf öffnet rechts zunächst dieselbe Norm wie links.
 - Suche: Mit ⌥ + Enter (Mac) bzw. Alt + Enter (Windows) öffnet sich der Treffer rechts daneben.
-- Parallelansicht: Jede Seite hat eine Lupe. Das Suchfeld öffnet sich groß im Vordergrund, der Rest wird abgedunkelt.
+- Suche: Das Feld ist kleiner und geht beim Anklicken an Ort und Stelle auf, der Rest wird abgedunkelt. In der Parallelansicht hat jede Seite ihre eigene Suche.
+- Aufgeräumte obere Leiste: Startseite, Parallelansicht und Nachtmodus sind nur noch Symbole. Norm, Abschnitt und Gesamt stehen jetzt direkt über dem Gesetzestext.
 - Einstellungen und Favoriten bleiben erhalten, wenn Cookies und Websitedaten gelöscht werden. Der Verlauf wird dabei mitgelöscht.
 - Nachtmodus: In den Optionen lässt sich einstellen, ob er automatisch dem System folgt.
 
