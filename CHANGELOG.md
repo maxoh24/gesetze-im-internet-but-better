@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.5.5 (24.12.2026)
+**Fehlerbehebungen**
+- Der Verlauf in der obersten Zeile zeigt jetzt auch das geöffnete Gesetz und Favoriten, genau wie auf der Startseite.
+
 ## 1.5.4 (24.12.2026)
 **Fehlerbehebungen**
 - Der Scrollbalken des Inhaltsverzeichnisses geht jetzt ebenfalls oben bis zur Linie durch.
