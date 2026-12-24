@@ -1376,11 +1376,8 @@
   const modeKey = v => (v && !v.isMain ? 'gx-mode2' : 'gx-mode');
   const MODE = v => { const m = store(modeKey(v)); if (!m && v && !v.isMain) return 'norm'; return m === 'norm' || m === 'gesetz' ? m : 'abschnitt'; };
   let viewA = null, viewB = null, activeView = null;
-  // zuletzt benutzte Ansicht: dorthin gehen die Tasten, nur dort steht das „/“ im Suchfeld
-  const setActive = v => {
-    activeView = v;
-    [viewA, viewB].forEach(x => x && x.root.classList.toggle('gx-active', x === v));
-  };
+  // zuletzt benutzte Ansicht: dorthin gehen Tasten und die Gesetze der oberen Leiste
+  const setActive = v => { activeView = v; };
   const ALT = /Mac/.test(navigator.platform || '') ? '⌥' : 'Alt';
 
   function createView(isMain) {
@@ -1407,28 +1404,13 @@
       const cur = v.toc.querySelector('.gx-cur'); if (cur) v.showRow(v.toc, cur);
     };
 
-    // Kopf über den Normen: Inhaltsverzeichnis · Gesetz (mittig) · Suche – rechts gespiegelt. Läuft über die ganze Breite der Ansicht, das Verzeichnis beginnt darunter
+    // Kopf über den Normen: Inhaltsverzeichnis · Gesetz (mittig) · Suche – rechts gespiegelt.
     v.lawEl = el('a', { class: 'gx-vlaw', href: '#' });
     v.input = el('input', { 'aria-label': 'Paragraph, Gesetz oder Stichwort', title: HOME ? null : 'Paragraph, Gesetz oder Stichwort (' + ALT + ' + Enter öffnet rechts daneben)', placeholder: HOME ? 'Paragraph, Gesetz oder Stichwort' : null, spellcheck: 'false', autocomplete: 'off' });
-    // Stern: Gesetz als Favorit für die Startseite
-    v.star = el('button', { type: 'button', class: 'gx-star', onclick: () => {
-      if (!v.N) return;
-      const on = isFav(v.N.slug);
-      if (on) removeFav(v.N.slug); else addFav(v.N.slug, lawLabel(v.N.slug, v.N.lawAbbr));
-      toast(lawLabel(v.N.slug, v.N.lawAbbr) + (on ? ' aus den Favoriten entfernt' : ' steht jetzt bei den Favoriten'));
-      [viewA, viewB].forEach(x => x && x.syncStar());
-    } }, icon('star'));
-    v.syncStar = () => {
-      const on = !!v.N && isFav(v.N.slug);
-      v.star.classList.toggle('gx-on', on);
-      v.star.setAttribute('aria-pressed', String(on));
-      v.star.title = on ? 'Aus den Favoriten entfernen' : 'Zu den Favoriten der Startseite hinzufügen';
-      v.star.setAttribute('aria-label', v.star.title);
-    };
     // Trefferliste unter dem Suchfeld
     v.sres = el('div', { class: 'gx-sres' + (isMain ? ' gx-sres-r' : ''), role: 'listbox' });
     v.sres.hidden = true;
-    let sTimer = null, sId = 0, sItems = [], sActive = -1, sTerms = [];
+    let sTimer = null, sId = 0, sItems = [], sActive = -1, sTerms = [], sLaw = null;
     const sHide = () => { v.sres.hidden = true; sActive = -1; };
     const sSet = i => { sItems.forEach((x, k) => x.classList.toggle('gx-sact', k === i)); sActive = i; if (sItems[i]) sItems[i].scrollIntoView({ block: 'nearest' }); };
     // right: ⌥/Alt öffnet den Treffer in der rechten Ansicht
@@ -1461,7 +1443,8 @@
         a._law = l.slug;
         return a;
       });
-      const { terms, slug } = parseQuery(val, v.N ? v.N.slug : lawSlug);
+      sLaw = v.N ? v.N.slug : lawSlug;
+      const { terms, slug } = parseQuery(val, sLaw);
       const id = ++sId;
       if (!slug) { // Startseite: Stichwort ohne Gesetz
         if (document.activeElement !== v.input) return;
@@ -1494,7 +1477,9 @@
       v.sres.hidden = false; v.sres.scrollTop = 0; sActive = -1;
     };
     v.input.addEventListener('input', () => { clearTimeout(sTimer); sTimer = setTimeout(runSearch, 250); });
-    v.input.addEventListener('focus', () => { if (sItems.length && !/\d/.test(v.input.value)) v.sres.hidden = false; });
+    v.input.addEventListener('focus', () => {
+      if (sItems.length && sLaw !== (v.N ? v.N.slug : lawSlug)) { sItems = []; runSearch(); return; } // inzwischen anderes Gesetz
+      if (sItems.length && !/\d/.test(v.input.value)) v.sres.hidden = false; });
     v.input.addEventListener('blur', () => setTimeout(sHide, 120));
     v.input.addEventListener('keydown', e => {
       if (e.key === 'Enter' && e.altKey && !HOME) {
@@ -1521,12 +1506,32 @@
       else if (isMain) location.href = u;
       else { v.input.blur(); openLaw(u.split('/')[1]); }
     } }, icon('search'), v.input, el('kbd', { text: '/' }), v.sres);
+    // Parallelansicht: nur ein kleiner Knopf, das Feld erscheint im Vordergrund über der jeweiligen Seite
+    let scrim = null;
+    v.openSearch = () => {
+      if (viewB && !HOME && !scrim) {
+        const r = v.main.getBoundingClientRect(), s = v.root.getBoundingClientRect(), w = Math.min(560, s.width - 32);
+        form.style.width = w + 'px';
+        form.style.left = Math.round(Math.max(s.left + 16, Math.min(s.right - w - 16, r.left + r.width / 2 - w / 2))) + 'px';
+        scrim = el('div', { class: 'gx-scrim' });
+        document.body.append(scrim);
+        form.classList.add('gx-sopen');
+      }
+      v.input.focus(); v.input.select();
+    };
+    v.closeSearch = () => {
+      if (!scrim) return;
+      scrim.remove(); scrim = null;
+      form.classList.remove('gx-sopen'); form.style.width = form.style.left = '';
+    };
+    v.input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== v.input) v.closeSearch(); }, 120));
+    const sBtn = el('button', { type: 'button', class: 'gx-pbtn gx-sbtn', 'aria-label': 'Suche öffnen', title: 'Paragraph, Gesetz oder Stichwort', onclick: () => v.openSearch() }, icon('search'), el('kbd', { text: '/' }));
     const tocBtn = el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Inhaltsverzeichnis ein- oder ausblenden', title: 'Inhaltsverzeichnis', onclick: v.toggleNav }, icon('list'));
     const side = (cls, ...k) => el('div', { class: 'gx-cside ' + cls }, ...k);
     v.cbar = el('div', { class: 'gx-cbar' },
-      isMain ? side('gx-cl', tocBtn) : side('gx-cl', form),
-      el('div', { class: 'gx-cmid' }, v.lawEl, v.star),
-      isMain ? side('gx-cr', form) : side('gx-cr', tocBtn, el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Rechte Ansicht schließen', title: 'Schließen', onclick: closeSplit }, icon('x'))));
+      isMain ? side('gx-cl', tocBtn, sBtn) : side('gx-cl', el('button', { type: 'button', class: 'gx-pbtn', 'aria-label': 'Rechte Ansicht schließen', title: 'Schließen', onclick: closeSplit }, icon('x'))),
+      el('div', { class: 'gx-cmid' }, v.lawEl),
+      isMain ? side('gx-cr', form) : side('gx-cr', sBtn, tocBtn, form));
     // Darunter: Abschnitt mit Pfeilen
     v.prevArrow = el('a', { class: 'gx-gnav gx-off', href: '#' }, icon('left'));
     v.nextArrow = el('a', { class: 'gx-gnav gx-off', href: '#' }, icon('right'));
@@ -1534,7 +1539,7 @@
     v.gbar = el('div', { class: 'gx-gbar' }, v.prevArrow, v.groupLabel, v.nextArrow);
     // mit Parallelansicht hat jede Seite ihren eigenen Umschalter, der in der oberen Leiste ist dann ausgeblendet
     v.mbar = el('div', { class: 'gx-mbar' }, modeSeg(v));
-    v.col = el('div', { class: 'gx-col' }, v.mbar, v.gbar, v.mainWrap);
+    v.col = el('div', { class: 'gx-col' }, v.cbar, v.mbar, v.gbar, v.mainWrap);
 
     if (!isMain) {
       const setPane = x => { v.root.style.flexBasis = x + 'px'; };
@@ -1553,7 +1558,7 @@
         if (href && href !== '#') resolveUrl(new URL(href, location.origin + (v.url || '/')).pathname).then(u => v.load(u));
       });
     }
-    v.root.append(v.cbar, el('div', { class: 'gx-vbody' }, v.nav, v.col));
+    v.root.append(el('div', { class: 'gx-vbody' }, v.nav, v.col));
 
     const markScroll = () => { v.userScrolled = true; };
     v.main.addEventListener('wheel', markScroll, { passive: true });
@@ -1656,10 +1661,14 @@
       if (!N) { v.stream.replaceChildren(el('p', { class: 'gx-phint', text: 'Diese Norm konnte nicht geladen werden.' })); return; }
       v.url = url; v.N = N;
       const ctx = { slug: N.slug, file: N.file };
-      v.lawEl.textContent = N.lawName; v.lawEl.title = N.lawName; v.lawEl.dataset.short = lawLabel(N.slug, N.lawAbbr);
+      { // Name darf gekürzt werden, das Kürzel in Klammern bleibt immer stehen
+        const m = N.lawName.match(/^(.*?)\s*(\([^()]*\))\s*$/) || [null, N.lawName, ''];
+        v.lawEl.replaceChildren(el('span', { class: 'gx-vname', text: m[1] }), el('span', { class: 'gx-vfull', text: m[2] }), el('span', { class: 'gx-vshort', text: '(' + lawLabel(N.slug, N.lawAbbr) + ')' }));
+        v.lawEl.title = N.lawName;
+      }
       v.lawEl.href = '/' + N.slug + '/index.html';
       noteRecent(N.slug, N.lawAbbr);
-      v.syncStar();
+      drawLawBar();
       if (isMain) document.title = (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '');
       v.article = el('article', { class: 'gx-art gx-cur-norm' + (N.abs.length ? '' : ' gx-gone'), 'data-file': N.file, 'data-bez': N.bez, 'data-law': N.lawAbbr, 'data-title': (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '') },
         normHead(N.bez, N.lawAbbr, N.tit),
@@ -1947,14 +1956,14 @@
     }
     setActive(viewB);
     viewB.pendingQ = terms || null;
-    viewB.load(url || viewA.url || location.pathname); // ohne Ziel: dieselbe Norm wie links, die Suche ist gleich bereit
-    if (!url && !restoring) setTimeout(() => viewB && viewB.input.focus(), 0);
+    viewB.load(url || viewA.url || location.pathname); // ohne Ziel: dieselbe Norm wie links
   }
   const lawBaseOf = v => '/' + (v.N ? v.N.slug : lawSlug) + '/';
   function closeSplit() {
+    [viewA, viewB].forEach(v => v && v.closeSearch());
     if (viewB) viewB.root.remove();
     viewB = null; setActive(viewA);
-    document.body.classList.remove('gx-split');
+    document.body.classList.remove('gx-split'); drawLawBar();
     const b = document.querySelector('.gx-splitbtn'); if (b) b.setAttribute('aria-pressed', 'false');
     sessionStorage.removeItem('gx-pane');
   }
@@ -1982,6 +1991,7 @@
     const optWrap = optionsButton(() => [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); }));
     const header = el('header', { class: 'gx-head' },
       el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', title: 'Zur Startseite', 'aria-label': 'Startseite' }, icon('home'), el('span', { text: 'Startseite' })), splitBtn, seg),
+      lawBar = el('nav', { class: 'gx-hlaws', 'aria-label': 'Gesetze' }),
       el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true), optWrap, tourButton('norm')));
 
     document.body.replaceChildren(header, el('div', { class: 'gx-views' }, viewA.root));
@@ -2078,12 +2088,15 @@
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       const v = activeView || viewA;
-      if (e.key === '/' && !typing) { e.preventDefault(); v.input.focus(); v.input.select(); }
+      if (e.key === '/' && !typing) { e.preventDefault(); v.openSearch(); }
       else if (e.key === 'Escape') { document.activeElement.blur && document.activeElement.blur(); closePop(); }
       else if (!typing && e.key === 'ArrowLeft' && v.prevTarget) { e.preventDefault(); MODE(v) === 'gesetz' ? v.keyJump(v.prevTarget) : v.go(v.prevTarget); }
       else if (!typing && e.key === 'ArrowRight' && v.nextTarget) { e.preventDefault(); MODE(v) === 'gesetz' ? v.keyJump(v.nextTarget) : v.go(v.nextTarget); }
       else if (!typing && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && MODE(v) !== 'norm' && v.stepNorm) { e.preventDefault(); v.stepNorm(e.key === 'ArrowDown' ? 1 : -1); }
     });
+
+    // in einem anderen Tab geänderte Favoriten übernehmen
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) drawLawBar(); });
 
     showNews();
 
@@ -2297,6 +2310,29 @@
     const l = readList('gx-recent');
     if (l[0] && l[0][0] === slug) return;
     store('gx-recent', JSON.stringify([[slug, lawLabel(slug, abbr)], ...l.filter(x => x[0] !== slug)].slice(0, RECENT_MAX)));
+  }
+
+  // Obere Leiste der Normansicht: Favoriten und Verlauf zum schnellen Wechseln.
+  // Was nicht in die Zeile passt, fällt weg (auf der Startseite steht alles).
+  let lawBar = null;
+  function drawLawBar() {
+    if (!lawBar) return;
+    const open = [viewA, viewB].map(v => v && v.N && v.N.slug).filter(Boolean);
+    const chip = ([slug, label]) => {
+      const cur = open.includes(slug);
+      return el('a', { class: 'gx-hlaw' + (cur ? ' gx-cur' : ''), href: '/' + slug + '/index.html', text: label, title: label + ' öffnen', onclick: async e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        const right = e.altKey, v = activeView || viewA;
+        let u = '/' + slug + '/index.html';
+        try { const f = (await loadToc(slug)).find(x => x.f); if (f) u = '/' + slug + '/' + f.f; } catch (x) { /* Original-Inhaltsverzeichnis */ }
+        if (!NORM_RE.test(u)) location.href = u;
+        else if (right) openSplit(u); else v.go(u);
+      } });
+    };
+    const group = (name, ic, l) => l.length ? [el('div', { class: 'gx-hgroup', role: 'group', 'aria-label': name }, el('span', { class: 'gx-hicon', title: name }, icon(ic)), el('div', { class: 'gx-hlist' }, ...l.map(chip)))] : [];
+    lawBar.replaceChildren(...group('Favoriten', 'star', readList('gx-favs')),
+      ...group('Verlauf', 'clock', readList('gx-recent').filter(x => !isFav(x[0]) && !open.includes(x[0]))));
   }
 
   function buildHome() {
@@ -2515,6 +2551,7 @@
       menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
       book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
       list: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+      clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
       columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
       x: '<path d="M6 6l12 12M18 6L6 18"/>',
       moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
@@ -2556,12 +2593,16 @@ body.gx{overflow:hidden}
 /* Obere Leiste: nur globale Einstellungen */
 .gx-head{position:relative;z-index:20;height:52px;background:var(--page);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 20px}
 .gx-head-l,.gx-head-r{display:flex;align-items:center;gap:10px;min-width:0}
+.gx-hlaws{flex:1;min-width:0;display:flex;justify-content:center;gap:18px}
+.gx-hgroup{display:flex;align-items:center;gap:6px;min-width:0;flex-shrink:1}.gx-hgroup+.gx-hgroup{flex-shrink:50}
+.gx-hicon{display:flex;color:var(--faint)}.gx-hicon svg{width:14px;height:14px}
+.gx-hlist{display:flex;flex-wrap:wrap;gap:0 2px;height:26px;overflow:hidden;min-width:0}
+.gx-hlaw{height:26px;line-height:26px;padding:0 7px;border-radius:6px;font-size:12.5px;font-weight:500;color:var(--mute)!important;text-decoration:none!important;white-space:nowrap}
+.gx-hlaw:hover{background:var(--field);color:var(--head)!important}.gx-hlaw.gx-cur{background:var(--box);color:var(--head)!important}
 .gx-seg{display:flex;border:1px solid var(--fieldline);border-radius:8px;overflow:hidden;height:34px;flex-shrink:0}
 .gx-seg button{border:0;background:var(--page);font:inherit;font-size:13px;font-weight:500;color:var(--mute);padding:0 14px;cursor:pointer}
 .gx-seg button+button{border-left:1px solid var(--fieldline)}
 .gx-seg button[aria-pressed="true"]{background:var(--box);color:var(--head)}
-/* Parallelansicht: Kürzel statt des vollen Namens, damit die Suche Platz hat */
-.gx-split .gx-vlaw{font-size:0}.gx-split .gx-vlaw::after{content:attr(data-short);font-size:15px}
 .gx-mbar{display:none;justify-content:center;padding:8px 16px 0;flex-shrink:0}.gx-split .gx-mbar{display:flex}.gx-split .gx-view-b:not(.gx-has) .gx-mbar,.gx-split .gx-head .gx-seg{display:none}
 .gx-mbar .gx-seg{height:15px;border-radius:4px;overflow:visible}
 .gx-mbar .gx-seg button{position:relative;font-size:10.5px;line-height:13px;padding:0 9px}.gx-mbar .gx-seg button::after{content:'';position:absolute;inset:-6px 0}
@@ -2611,9 +2652,14 @@ a.gx-g:hover{text-decoration:underline}
 .gx-cbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;height:56px;padding:0 16px;border-bottom:1px solid var(--line);flex-shrink:0}
 .gx-cside{display:flex;align-items:center;gap:4px;min-width:0}
 .gx-cr{justify-content:flex-end}
-.gx-split .gx-search{max-width:220px}.gx-split .gx-view:not(.gx-active) .gx-search kbd{display:none}
-.gx-vlaw{display:block;font-weight:600;font-size:15px;color:var(--head)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50vw}
+body:not(.gx-split) .gx-sbtn{display:none}.gx-split .gx-pbtn{width:32px}.gx-split .gx-sbtn{display:flex;width:auto;gap:5px;padding:0 6px}.gx-sbtn kbd{font:inherit;font-size:11px;line-height:14px;border:1px solid var(--fieldline);border-radius:4px;padding:0 5px;color:var(--faint)}
+.gx-split .gx-cbar{grid-template-columns:82px minmax(0,1fr) 82px;gap:6px;padding:0 12px}.gx-split .gx-vlaw{font-size:14px;max-width:100%}
+.gx-split .gx-search{display:none}.gx-split .gx-search.gx-sopen{display:flex;position:fixed;top:120px;z-index:62;max-width:none;height:46px;box-sizing:border-box;background:var(--page);box-shadow:0 12px 40px rgba(0,0,0,.3);animation:gx-in .12s ease-out}
+.gx-sopen input{font-size:15px}.gx-sopen kbd{display:none}.gx-sopen .gx-sres{left:0;right:0;width:auto;max-width:none}
+.gx-scrim{position:fixed;inset:0;z-index:61;background:rgba(10,14,24,.45);animation:gx-in .12s ease-out}@keyframes gx-in{from{opacity:0}}
+.gx-vlaw{display:flex;gap:5px;min-width:0;font-weight:600;font-size:15px;color:var(--head)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50vw}
 .gx-vlaw:hover{text-decoration:underline}
+.gx-vname{min-width:0;overflow:hidden;text-overflow:ellipsis}.gx-vfull,.gx-vshort{flex-shrink:0}.gx-vshort,.gx-split .gx-vfull{display:none}.gx-split .gx-vshort{display:block}
 .gx-search{margin:0;width:100%;max-width:320px;display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border:1px solid var(--fieldline);border-radius:8px;background:var(--field);color:var(--faint)}
 .gx-search:focus-within{border-color:var(--ul)}
 .gx-search input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:14px;color:var(--head);outline:none}
@@ -2628,8 +2674,6 @@ a.gx-g:hover{text-decoration:underline}
 .gx-sres mark,.gx-qh{background:var(--hlt);color:inherit;border-radius:2px}
 .gx-search kbd{font:inherit;font-size:12px;border:1px solid var(--fieldline);border-radius:4px;padding:1px 6px}
 .gx-cmid{min-width:0;display:flex;align-items:center;justify-content:center;gap:4px}
-.gx-star{width:30px;height:30px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--faint);cursor:pointer;padding:0}
-.gx-star:hover{background:var(--field);color:var(--head)}.gx-star.gx-on{color:var(--link)}.gx-star.gx-on svg{fill:currentColor}.gx-star svg{width:16px;height:16px}
 .gx-homebtn{color:var(--mute)!important}.gx-homebtn:hover{color:var(--head)!important}
 .gx-helpbtn{padding:0;width:34px;justify-content:center;font-size:15px;font-weight:600}
 /* Tutorial */
