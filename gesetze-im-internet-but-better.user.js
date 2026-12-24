@@ -511,7 +511,9 @@
       let p = r.start;
       for (const it of r.items) {
         if (slug === ctx.slug && normUrl(slug, it.num, r.isArt, artNum).endsWith('/' + ctx.file)) {
-          if (r.items.length === 1) { frag.append(text.slice(p, it.e)); frag.append(internalRefs(text.slice(it.e, r.end), ctx, '')); p = r.end; }
+          // Verweis der Norm auf sich selbst: Absatz, Satz usw. werden zu internen Verweisen
+          const ne = it.s + it.num.length, e = r.items.length === 1 ? r.end : it.e;
+          frag.append(text.slice(p, ne)); frag.append(internalRefs(text.slice(ne, e), ctx, '')); p = e;
           continue;
         }
         // § bleibt unverlinkt; bei nur einer Norm samt Abs./Satz verlinken, sonst nur die Nummern
