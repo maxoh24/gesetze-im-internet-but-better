@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.0
+// @version      1.5.1
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -22,13 +22,15 @@
 
   // Hinweis nach einem Update: bei jeder Version oben einen Eintrag ergänzen.
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
+  // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.1', neu: [] },
     { v: '1.5.0', neu: [
-      'Startseite mit Suche, Favoriten, Verlauf und den wichtigsten Gesetzen.',
-      'Favoriten und Verlauf in der obersten Zeile zum schnellen Wechseln.',
+      'Startseite mit Suche und den wichtigsten Gesetzen.',
+      'Favoriten: auf der Startseite anlegen und in der obersten Zeile schnell wechseln.',
+      'Verlauf: Die zuletzt geöffneten Gesetze stehen direkt daneben.',
       'Parallelansicht: eigene Suche und eigene Ansicht (Norm, Abschnitt, Gesamt) auf jeder Seite.',
-      'Aufgeräumte Leiste und eine kurze Einführung über das „?“ oben rechts.',
-      'Einstellungen und Favoriten bleiben auch nach dem Löschen der Websitedaten erhalten.'
+      'Aufgeräumte Leiste und eine kurze Einführung über das „?“ oben rechts.'
     ], fix: true },
     { v: '1.4.1', neu: [], fix: true },
     { v: '1.4.0', neu: ['Nach Updates erscheint dieser Hinweis, was neu ist.'] },
@@ -2337,12 +2339,14 @@
     ['Strafrecht', { StGB: 'stgb', StPO: 'stpo', JGG: 'jgg', OWiG: 'owig_1968', BtMG: 'btmg_1981', KCanG: 'kcang', BZRG: 'bzrg' }],
     ['Öffentliches Recht', { GG: 'gg', BVerfGG: 'bverfgg', VwGO: 'vwgo', VwVfG: 'vwvfg', VwVG: 'vwvg', VwZG: 'vwzg_2005', BauGB: 'bbaug', BauNVO: 'baunvo', BImSchG: 'bimschg', GewO: 'gewo' }]
   ];
+  // „|“: Trennstellen für den Blocksatz (nicht jeder Browser trennt Deutsch von selbst)
   const FEATURES = [
-    ['Bessere Verweise', 'Normen sind verlinkt. Interne Verweise werden beim Hovern farbig hervorgehoben. Optional ist auch die Verlinkung von Legaldefinitionen möglich.'],
-    ['Vorschau', 'Beim Hovern über einen Verweis wird eine (ggf. absatzgenaue) Vorschau angezeigt.'],
-    ['Drei Ansichten', 'Es kann wahlweise eine einzelne Norm, der übergeordnete Abschnitt oder das ganze Gesetz angezeigt werden.'],
-    ['Parallelansicht', 'Es können auch zwei Gesetze nebeneinander angezeigt werden.'],
-    ['Weiteres', 'Nachtmodus, Suchfunktion, Tastatursteuerung, Wechsel zur alten Ansicht – und vieles mehr.']
+    ['Bessere Verweise', 'Ver|lin|kun|gen und far|bi|ge Her|vor|he|bun|gen, op|tio|nal auch Le|gal|de|fi|ni|tio|nen.'],
+    ['Vorschau', 'Beim Ho|vern über einen Ver|weis wird eine – ggf. ab|satz|ge|naue – Vor|schau an|ge|zeigt.'],
+    ['Drei Ansichten', 'Wahl|wei|se eine ein|zel|ne Norm, der über|ge|ord|ne|te Ab|schnitt oder das ganze Ge|setz.'],
+    ['Parallelansicht', 'Es können auch zwei Ge|set|ze ne|ben|ein|an|der an|ge|zeigt wer|den.'],
+    ['Nachtmodus', 'Der Wech|sel zwi|schen hell und dun|kel ist ma|nu|ell oder au|to|ma|tisch mög|lich.'],
+    ['Weitere Funktionen', 'Such|funk|tion, Tas|ta|tur|steue|rung, Wech|sel zur alten An|sicht und vieles mehr.']
   ];
 
   // Listen als [[Adresse, Kürzel], …]
@@ -2469,7 +2473,7 @@
         el('section', { class: 'gx-hrows' }, el('h2', { text: 'Wichtige Gesetze für Studium und Referendariat' }),
           ...AREAS.map(([name, m]) => row(name, el('div', { class: 'gx-laws' }, ...Object.keys(m).map(k => lawLink(m[k], k)))))),
         el('section', { class: 'gx-hrows' }, el('h2', { text: 'Features' }),
-          el('div', { class: 'gx-hfeat' }, ...FEATURES.map(([t, x]) => el('div', {}, el('h3', { text: t }), el('p', { text: x }))))),
+          el('div', { class: 'gx-hfeat' }, ...FEATURES.map(([t, x]) => el('div', {}, el('h3', { text: t }), el('p', { text: x.replace(/\|/g, '\u00ad') }))))),
         el('footer', { class: 'gx-hfoot' },
           el('div', {}, el('span', { text: 'Seiten in der alten Ansicht:' }), foot('aktuell.html', 'Alle Gesetze A–Z'), foot('aktuDienst.html', 'Aktualitätendienst'), foot('hinweise.html', 'Hinweise'), foot('impressum.html', 'Impressum'), foot('datenschutz.html', 'Datenschutz')),
           el('div', {}, el('span', { text: 'Version ' + VERSION }), ext(CHANGELOG_URL, 'Änderungen'), ext(repo, 'GitHub'))))));
@@ -2553,17 +2557,18 @@
     store('gx-seen', VERSION);
     // Neuinstallation (noch keine Einstellungen gespeichert): kein Hinweis
     if (!seen && !Object.keys(localStorage).some(k => k.startsWith('gx-') && k !== 'gx-seen' && k !== 'gx-recent')) return;
-    // alle Versionen seit dem letzten gesehenen Hinweis (ohne Angabe: nur die aktuelle)
+    // alle Versionen seit dem letzten gesehenen Hinweis (ohne Angabe: bis zur neuesten mit Neuerungen)
     const cmp = (x, y) => { const p = x.split('.').map(Number), q = y.split('.').map(Number); for (let i = 0; i < 3; i++) if ((p[i] || 0) !== (q[i] || 0)) return (p[i] || 0) - (q[i] || 0); return 0; };
-    const rel = seen ? RELEASES.filter(r => cmp(r.v, seen) > 0) : RELEASES.slice(0, 1);
-    if (!rel.length) return;
+    const rel = seen ? RELEASES.filter(r => cmp(r.v, seen) > 0) : RELEASES.slice(0, RELEASES.findIndex(r => r.neu.length) + 1);
     const neu = rel.flatMap(r => r.neu || []);
     const fix = rel.some(r => r.fix);
+    if (!neu.length && !fix) return;
+    const top = rel.find(r => r.neu && r.neu.length);
     const box = el('div', { class: 'gx-news', role: 'status' },
-      el('div', { class: 'gx-news-h', text: 'Aktualisiert auf ' + VERSION }));
+      el('div', { class: 'gx-news-h', text: top ? 'Neu in Version ' + top.v.replace(/\.0$/, '') : 'Aktualisiert auf ' + VERSION }));
     if (neu.length) {
-      box.append(el('div', { class: 'gx-news-k', text: 'Neu' }), el('ul', {}, ...neu.slice(0, 5).map(t => el('li', { text: t }))));
-      if (neu.length > 5) box.append(el('div', { text: 'und ' + (neu.length - 5) + ' weitere Neuerungen' }));
+      box.append(el('ul', {}, ...neu.slice(0, 5).map(t => el('li', { text: t }))));
+      if (neu.length > 5) box.append(el('div', { text: neu.length === 6 ? 'und eine weitere Neuerung' : 'und ' + (neu.length - 5) + ' weitere Neuerungen' }));
     }
     if (fix) box.append(el('div', { class: neu.length ? 'gx-news-fix' : '', text: neu.length ? 'Außerdem: Fehlerbehebungen.' : 'Fehlerbehebungen.' }));
     box.append(
@@ -2769,7 +2774,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-hempty{font-size:13px;color:var(--faint)}
 .gx-hfeat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;padding-top:18px;border-top:1px solid var(--line)}
 .gx-hfeat h3{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--head)}
-.gx-hfeat p{margin:0;font-size:13px;line-height:1.5;color:var(--mute);text-wrap:pretty}
+.gx-hfeat p{margin:0;font-size:13px;line-height:1.5;color:var(--mute);text-align:justify;hyphens:auto}
 .gx-hfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:40px;font-size:12px;color:var(--faint)}
 .gx-hfoot div{display:flex;flex-wrap:wrap;gap:6px 16px}.gx-hfoot a{color:var(--mute)}.gx-hfoot a:hover{text-decoration:underline}
 @media (max-width:800px){.gx-hfeat{grid-template-columns:repeat(2,minmax(0,1fr))}.gx-hrow{grid-template-columns:1fr;gap:8px}}
@@ -2806,7 +2811,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-flash{background:var(--hlt);box-shadow:0 0 0 3px var(--hlt);border-radius:3px;transition:background .4s,box-shadow .4s}
 dd.gx-flash,div.gx-flash{box-shadow:0 0 0 6px var(--hlt)}
 .gx-news{position:fixed;right:20px;bottom:20px;z-index:60;width:340px;max-width:calc(100vw - 40px);background:var(--box);color:var(--ink);border:1px solid var(--fieldline);border-radius:10px;box-shadow:0 6px 24px var(--shadow);padding:14px 36px 14px 16px;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:6px;text-wrap:pretty}
-.gx-news-h{font-weight:600;color:var(--head)}.gx-news-k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-top:2px}.gx-news ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}.gx-news-fix{color:var(--mute)}.gx-news a{color:var(--link);align-self:flex-start}
+.gx-news-h{font-weight:600;color:var(--head)}.gx-news ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}.gx-news-fix{color:var(--mute)}.gx-news a{color:var(--link);align-self:flex-start}
 .gx-news-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;background:none;color:var(--mute);font-size:18px;line-height:1;cursor:pointer;border-radius:6px}.gx-news-x:hover{background:var(--hl)}
 .gx-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,8px);background:var(--head);color:var(--page);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:50;max-width:80vw}
 .gx-toast.gx-on{opacity:1;transform:translate(-50%,0)}
