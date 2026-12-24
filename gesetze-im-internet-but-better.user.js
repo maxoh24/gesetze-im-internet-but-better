@@ -2003,9 +2003,9 @@
     const { themeBtn, syncTheme } = themeButton();
     const optWrap = optionsButton(() => [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); }));
     const header = el('header', { class: 'gx-head' },
-      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', 'data-tip': 'Startseite', 'aria-label': 'Startseite' }, icon('home')), splitBtn),
+      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', 'data-tip': 'Startseite', 'aria-label': 'Startseite' }, icon('home')), splitBtn, themeBtn),
       lawBar = el('nav', { class: 'gx-hlaws', 'aria-label': 'Gesetze' }),
-      el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true), optWrap, tourButton('norm')));
+      el('div', { class: 'gx-head-r' }, viewSwitch(true), optWrap, tourButton('norm')));
 
     document.body.replaceChildren(header, el('div', { class: 'gx-views' }, viewA.root));
     document.body.className = 'gx' + (store('gx-cite') === '1' ? ' gx-cite' : '');
@@ -2441,7 +2441,7 @@
     const ext = (href, text) => el('a', { href, text, target: '_blank', rel: 'noopener' });
     const repo = CHANGELOG_URL.split('/blob/')[0];
     document.body.replaceChildren(
-      el('header', { class: 'gx-head' }, el('div', { class: 'gx-head-l' }), el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true), optionsButton(() => {}), tourButton('home'))),
+      el('header', { class: 'gx-head' }, el('div', { class: 'gx-head-l' }, themeBtn), el('div', { class: 'gx-head-r' }, viewSwitch(true), optionsButton(() => {}), tourButton('home'))),
       el('main', { class: 'gx-home' }, el('div', { class: 'gx-hin' },
         el('h1', {}, 'Gesetze im Internet ', el('span', { text: '(but better)' })), form,
         el('section', { class: 'gx-hrows', 'aria-label': 'Eigene Gesetze' }, row('Favoriten', favs), row('Verlauf', recent)),
@@ -2622,9 +2622,10 @@ body.gx{overflow:hidden}
 .gx-ref:hover{text-decoration-color:var(--link)!important;text-decoration-thickness:2px}
 .gx svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 /* Obere Leiste: nur globale Einstellungen */
-.gx-head{position:relative;z-index:20;height:52px;background:var(--page);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 20px}
+.gx-head{position:relative;z-index:20;height:52px;background:var(--page);border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:center;gap:16px;padding:0 20px}
 .gx-head-l,.gx-head-r{display:flex;align-items:center;gap:10px;min-width:0}
-.gx-hlaws{flex:1;min-width:0;display:flex;justify-content:center;gap:18px}
+.gx-head-r{grid-column:3;justify-content:flex-end}
+.gx-hlaws{grid-column:2;min-width:0;display:flex;justify-content:center;gap:18px}
 .gx-hgroup{display:flex;align-items:center;gap:6px;min-width:0;flex-shrink:1}.gx-hgroup+.gx-hgroup{flex-shrink:50}
 .gx-hicon{display:flex}.gx-hi-star{color:var(--star)}.gx-hi-star svg{fill:currentColor}.gx-hi-clock{color:var(--clock)}.gx-hicon svg{width:14px;height:14px}
 .gx-hlist{display:flex;flex-wrap:wrap;gap:0 2px;height:26px;overflow:hidden;min-width:0}
