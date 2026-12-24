@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.5.4 (24.12.2026)
+**Fehlerbehebungen**
+- Der Scrollbalken des Inhaltsverzeichnisses geht jetzt ebenfalls oben bis zur Linie durch.
+- Die Scrollbalken haben auf Mac und Windows oben und unten Pfeile.
+
 ## 1.5.3 (24.12.2026)
 **Fehlerbehebungen**
 - Die Griffe zum Verschieben der Spalten sind höher und dadurch leichter zu treffen.
