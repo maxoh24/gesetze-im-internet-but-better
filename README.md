@@ -10,20 +10,20 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 ## Features
 
 #### Bessere Darstellung
-- **Startseite.** Mit Suche, Favoriten, Verlauf und den wichtigsten Gesetzen im Zivilrecht, Strafrecht und Öffentlichen Recht. Favoriten und Verlauf stehen in der Normansicht auch in der obersten Zeile. Das „?“ oben rechts startet eine kurze Einführung.
-- Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus, Norm-, Abschnitts- und Gesamtansicht, usw. 
+- **Startseite.** Mit Suche, Favoriten, Verlauf und den wichtigsten Gesetzen im Zivilrecht, Strafrecht und Öffentlichen Recht. Favoriten werden hier hinzugefügt und entfernt; in der Normansicht stehen sie zusammen mit dem Verlauf in der obersten Zeile, sodass ein Klick das Gesetz wechselt. Das „?“ oben rechts startet eine kurze Einführung.
+- **Drei Ansichten.** Über der Norm lässt sich umschalten zwischen „Norm“ (nur die aufgerufene Norm), „Abschnitt“ (alle Normen der Gliederungseinheit) und „Gesamt“ (das ganze Gesetz untereinander, direkt an der Stelle der aktuellen Norm; das Inhaltsverzeichnis läuft beim Scrollen mit).
+- Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus (auf Wunsch automatisch wie das System) usw.
 
 #### Bessere Funktionalität
-- **Verlinkte §§.** Verweise auf Paragraphen sind nun verlinkt.
+- **Verlinkte §§.** Verweise auf Paragraphen sind nun verlinkt, einschließlich Absatz, Satz, Nummer usw. und auch in andere Gesetze.
 - **Vorschau.** Beim Hovern mit der Maus über einen Verweis erscheint eine absatzgenaue Vorschau der Norm, auf die verwiesen wird.
 - **Interne Verweise.** Beim Hovern über Verweise innerhalb einer Norm wird die entsprechende Stelle / werden die entsprechenden Stellen farbig hervorgehoben. Ein Klick springt zur Stelle; der Pfeil-Knopf daneben führt zurück zum Verweis.
-- **Gesamtansicht.** Über der Norm auf „Gesamt“ klicken: Das ganze Gesetz steht untereinander, direkt an der Stelle der aktuellen Norm; das Inhaltsverzeichnis läuft beim Scrollen mit.
 - **(optional) Verlinkte Legaldefinitionen.** In den Einstellungen können verlinkte Legaldefinitionen an-/ausgeschaltet werden. Standard: Aus. Sehr häufige Grundbegriffe (zB Anspruch, Erbe, Abtretung) lassen sich gesondert einblenden.
 - **(optional) Punktgenaue Normzitate.** Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz-, Satz- oder Listennummer die genaue Fundstelle, zB `§ 356 Abs. 5 Nr. 2 lit. b BGB`. Kopiert man anschließend den Link aus der Adresszeile und ruft ihn später wieder auf, wird die ausgewählte Stelle für einen kurzen Moment farblich hervorgehoben, um das Auffinden zu erleichtern.  
 
 #### Parallelansicht
-- Zwei Gesetze können nebeneinander geöffnet werden
-- Manuell (über die Linkvorschau) oder per Hotkey (⌥-Klick (Mac) bzw. Alt-Klick (Windows)) möglich
+- Zwei Gesetze können nebeneinander geöffnet werden, jedes mit eigener Suche, eigenem Inhaltsverzeichnis und eigener Ansicht (Norm, Abschnitt, Gesamt)
+- Über das Buch-Symbol oben links, über die Linkvorschau („Daneben öffnen“) oder per Hotkey (⌥-Klick (Mac) bzw. Alt-Klick (Windows) auf einen Verweis)
 - Aus der Suche: zB `253 zpo` eingeben und mit ⌥ + Enter (Mac) bzw. Alt + Enter (Windows) rechts daneben öffnen
 
 #### Suchfunktion
@@ -35,10 +35,11 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 #### Tastenkürzel
 | Taste | Wirkung |
 |---|---|
-| `/` | Suchfeld |
+| `/` | Suche öffnen (in der Parallelansicht auf der zuletzt benutzten Seite) |
 | `←` `→` | vorige / nächste Norm (Normansicht) bzw. voriger / nächster Abschnitt |
 | `↑` `↓` | vorige / nächste Norm (Abschnitts- und Gesamtansicht) |
 | `↑` `↓` `Enter` | in der Trefferliste der Suche auswählen und öffnen |
+| `⌥` + `Enter` (Mac) bzw. `Alt` + `Enter` (Windows) | Suchtreffer rechts daneben öffnen |
 | `Esc` | Suche oder Vorschau schließen |
 
 #### Einstellungen
@@ -79,26 +80,26 @@ Tampermonkey öffnen → „Übersicht“ → beim Skript auf den Papierkorb kli
 
 ## Screenshots
 
+#### Startseite
+![Startseite mit Suche, Favoriten, Verlauf und wichtigen Gesetzen](screenshots/startseite.png)
+
 #### Abschnittsansicht
 ![Abschnittsansicht: §§ 677 ff. BGB auf einer Seite](screenshots/abschnittsansicht.png)
 
-#### Vorschau
-![Vorschau beim Hovern über § 439 in § 437 BGB](screenshots/vorschau.png)
-
 #### Absatzgenaue Vorschau
-![Absatzgenaue Vorschau: § 441 Abs. 3 aus § 326 BGB](screenshots/vorschau-absatzgenau.png)
+![Absatzgenaue Vorschau: § 441 Abs. 3 aus § 326 BGB](screenshots/vorschau.png)
 
 #### Interne Verweise
-![Interner Verweis auf Absatz 1 Nr. 2 und 3 in § 438 BGB](screenshots/interne-verweise.png)
-
-#### Interne Verweise bis auf Buchstaben genau
-![Interner Verweis auf Nummer 2 Buchstabe a und b in § 356 Abs. 5 BGB](screenshots/interne-verweise-buchstaben.png)
+![Interner Verweis auf Nummer 2 Buchstabe a und b in § 356 Abs. 5 BGB](screenshots/interne-verweise.png)
 
 #### Parallelansicht
 ![Parallelansicht: § 437 BGB neben § 253 ZPO](screenshots/parallelansicht.png)
 
-#### Parallelansicht mit zwei Abschnitten
-![Parallelansicht im Abschnittsmodus: §§ 320 ff. und §§ 433 ff. BGB](screenshots/parallelansicht-abschnitte.png)
+#### Volltextsuche
+![Suche nach „nacherfüllung“ im BGB](screenshots/suche.png)
+
+#### Nachtmodus
+![Nachtmodus: § 323 BGB](screenshots/nachtmodus.png)
 
 ---
 
