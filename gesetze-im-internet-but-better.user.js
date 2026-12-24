@@ -399,9 +399,9 @@
       const start = m.index;
       let pos = re.lastIndex;
       const items = [];
-      let state = 'norm', lastNorm = null, absJust = false, prev = null;
+      let state = 'norm', lastNorm = null, absJust = false, prev = null, lastDigit = 0;
       // Zusätze zur Norm: Absatz, Satz, Nummer, Buchstabe(n), „zweiter Halbsatz“, „erste Alternative“, „ff.“ …
-      const tok = /^(\s*)(\d+[a-z]?\b|ff?\.|Abs\.|Absatz(?:es)?\b|Absätzen?\b|Unterabsatz\b|Unterabs\.|Satz(?:es)?\b|Sätzen?\b|S\.|Nrn?\.|Nummern?\b|(?:Doppelb|B)uchst(?:aben?\b|\.)|(?:erste|zweite|dritte|vierte)[rnsm]?(?=\s+(?:Halbs|Alternative|Alt\.|Variante|Var\.|Unterabs))|Halbsatz(?:es)?\b|Halbs\.|Hs\.|Alternativen?\b|Alt\.|Varianten?\b|Var\.|bis\b|und\b|oder\b|sowie\b|,)/;
+      const tok = /^(\s*)(\d+[a-z]?\b|ff?\.|Abs\.|Absatz(?:es)?\b|Absätzen?\b|Unterabsatz\b|Unterabs\.|Satz(?:es)?\b|Sätzen?\b|S\.|Nrn?\.|Nummern?\b|(?:Doppelb|B)uchst(?:aben?\b|\.)|(?:erste|zweite|dritte|vierte)[rnsm]?(?=\s+(?:Halbs|Alternative|Alt\.|Variante|Var\.|Unterabs|Fall\b))|Halbsatz(?:es)?\b|Halbs\.|Hs\.|Alternativen?\b|Alt\.|Varianten?\b|Var\.|Fall\b|bis\b|und\b|oder\b|sowie\b|,)/;
       const letter = /^(\s*)([a-z]|([a-z])\3)\b(?!\.\s?[a-zA-Z]\.)/;
       const isConn = w => /^(bis|und|oder|sowie|,)$/.test(w);
       let t;
@@ -413,6 +413,12 @@
         // „§ 218 und Absatz 4 Satz 2“: Qualifier direkt nach Konjunktion, obwohl die Norm noch keinen hatte → neuer (interner) Verweis
         if (!digit && !conn && isConn(prev || '') && lastNorm && !lastNorm.q) break;
         if (!digit && !conn && lastNorm && !/^ff?\.$/.test(word)) lastNorm.q = true;
+        // „§§ 281 Abs. 2 und 323 Abs. 2“: Die Zahl ist zu groß für einen Absatz und setzt die Reihe der Paragraphen fort
+        if (digit && state !== 'norm' && m[1] === '§§' && lastNorm && /^(und|oder|sowie|,)$/.test(prev)) {
+          const n = parseInt(word, 10), base = parseInt(lastNorm.num, 10);
+          if (n > base && (base >= 40 || n - lastDigit >= 10)) { state = 'norm'; absJust = false; }
+        }
+        if (digit) lastDigit = parseInt(word, 10);
         if (digit) {
           if (state === 'norm') { lastNorm = { s: wStart, e: wStart + word.length, num: word, abs: null }; items.push(lastNorm); }
           else if (state === 'abs' && lastNorm && lastNorm.abs == null) { lastNorm.abs = word; absJust = true; }
