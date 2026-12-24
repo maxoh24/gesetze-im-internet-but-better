@@ -69,7 +69,7 @@ Beim nächsten Aufruf einer Norm siehst du die neue Ansicht. Sofort testen: [§ 
 - Fehler, Wünsche und Anregungen gerne als [Issue auf GitHub](https://github.com/maxoh24/gesetze-im-internet-but-better/issues) oder per PN an [u/Maxoh24](https://www.reddit.com/user/Maxoh24) schicken. 
 
 #### Datenschutz
-Das Skript läuft vollständig in deinem Browser. Es ruft ausschließlich Seiten von gesetze-im-internet.de ab und speichert Einstellungen und Zwischenergebnisse (Inhaltsverzeichnisse, Gesetzesverzeichnis, Definitionen) lokal. Es erhebt keine Daten, es gibt kein Tracking und keine Weitergabe an Dritte. Beim Installieren und bei der automatischen Update-Prüfung lädt Tampermonkey das Skript von GitHub; dafür gelten die [Datenschutzbestimmungen von GitHub](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement).
+Das Skript läuft vollständig in deinem Browser. Es ruft ausschließlich Seiten von gesetze-im-internet.de ab und speichert Einstellungen, Favoriten, die zuletzt geöffneten Gesetze und Zwischenergebnisse (Inhaltsverzeichnisse, Gesetzesverzeichnis, Definitionen) lokal. Einstellungen und Favoriten liegen in Tampermonkey, der Rest in den Websitedaten des Browsers. Es erhebt keine Daten, es gibt kein Tracking und keine Weitergabe an Dritte. Beim Installieren und bei der automatischen Update-Prüfung lädt Tampermonkey das Skript von GitHub; dafür gelten die [Datenschutzbestimmungen von GitHub](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement).
 
 #### Deinstallieren
 Tampermonkey öffnen → „Übersicht“ → beim Skript auf den Papierkorb klicken. Die Seite sieht danach wieder aus wie vorher.

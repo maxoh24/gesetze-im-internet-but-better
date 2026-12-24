@@ -2,9 +2,11 @@
 
 ## Noch nicht veröffentlicht
 **Neu**
-- Startseite: Suche, bis zu 5 Favoriten, die 5 zuletzt geöffneten Gesetze, wichtige Gesetze für Studium und Referendariat und ein Überblick über die Features.
+- Startseite: Suche, Favoriten, die 5 zuletzt geöffneten Gesetze, wichtige Gesetze für Studium und Referendariat und ein Überblick über die Features.
 - Der Stern neben dem Gesetzesnamen speichert ein Gesetz als Favorit; „Startseite“ oben links führt zurück.
-- Kurze Einführung: Das „?“ oben rechts erklärt auf der Startseite und in der Normansicht Schritt für Schritt die wichtigsten Funktionen.
+- Kurze Einführung: Das „?“ oben rechts erklärt auf der Startseite und in der Normansicht Schritt für Schritt die wichtigsten Funktionen. Bei einer Neuinstallation startet sie einmal von selbst.
+- Parallelansicht: Links und rechts lassen sich Norm, Abschnitt und Gesamtansicht unabhängig voneinander einstellen.
+- Einstellungen und Favoriten bleiben erhalten, wenn Cookies und Websitedaten gelöscht werden. Der Verlauf wird dabei mitgelöscht.
 - Nachtmodus: In den Optionen lässt sich einstellen, ob er automatisch dem System folgt.
 
 **Fehlerbehebungen**

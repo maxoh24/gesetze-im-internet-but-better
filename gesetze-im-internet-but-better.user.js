@@ -12,7 +12,9 @@
 // @match        https://www.gesetze-im-internet.de/*
 // @match        https://gesetze-im-internet.de/*
 // @run-at       document-start
-// @grant        none
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
 // ==/UserScript==
 
 (function () {
@@ -41,7 +43,7 @@
         // erste Norm, die oben im Fenster noch zu sehen ist
         let file = null;
         for (const { n, file: f } of gaNorms(document)) { file = f; if (n.getBoundingClientRect().bottom > 80) break; }
-        try { localStorage.setItem('gx-off', '0'); } catch (e2) { /* ignorieren */ }
+        store('gx-off', '0');
         location.href = file || 'index.html';
       });
       document.body.append(b);
@@ -54,8 +56,7 @@
   const HOME = /^\/(?:index\.html)?$/i.test(location.pathname);
   if (!HOME && !/\/[^/]+\/(?:__|art_)[^/]+\.html$/i.test(location.pathname)) return;
 
-  let offMode = false;
-  try { offMode = localStorage.getItem('gx-off') === '1'; } catch (e) { /* ignorieren */ }
+  const offMode = store('gx-off') === '1';
 
   const hide = document.createElement('style');
   hide.textContent = offMode ? '' : 'body{visibility:hidden}';
@@ -78,7 +79,21 @@
     } catch (e) { /* ignorieren */ }
   }
 
+  // Einführung nach einer Neuinstallation: 'offen' bis zum ersten Besuch der Startseite, danach für immer 'fertig'.
+  // Nur mit dem Speicher des Skript-Managers; ohne ihn käme sie nach jedem Löschen der Cookies wieder.
+  function introState() {
+    if (!gmStore('gx-intro')) return 'fertig';
+    let st = GM_getValue('gx-intro', null);
+    if (!st) {
+      let used = true;
+      try { used = Object.keys(localStorage).some(k => k.startsWith('gx-')); } catch (e) { /* ignorieren */ }
+      st = used ? 'fertig' : 'offen'; // wer das Skript schon benutzt, bekommt sie nicht
+      GM_setValue('gx-intro', st);
+    }
+    return st;
+  }
   function run() {
+    introState();
     setTimeout(tidyStorage, 3000);
     const lone = !HOME && !document.querySelector('.jnheader') && LONE_RE.test(location.pathname);
     if (offMode && lone) { // Originalansicht: Stelle in der Gesamtausgabe
@@ -1357,7 +1372,9 @@
 
   // ---------- Ansichten ----------
   // Eine Ansicht = Inhaltsverzeichnis + Normenstrom + Pfeile. Links die Hauptansicht (Seite), rechts optional eine zweite.
-  const MODE = () => { const m = store('gx-mode'); return m === 'norm' || m === 'gesetz' ? m : 'abschnitt'; };
+  // Ohne Angabe gilt die linke (einzige) Ansicht; die rechte merkt sich ihre eigene Wahl und beginnt mit "Norm"
+  const modeKey = v => (v && !v.isMain ? 'gx-mode2' : 'gx-mode');
+  const MODE = v => { const m = store(modeKey(v)); if (!m && v && !v.isMain) return 'norm'; return m === 'norm' || m === 'gesetz' ? m : 'abschnitt'; };
   let viewA = null, viewB = null, activeView = null;
 
   function createView(isMain) {
@@ -1389,8 +1406,7 @@
     v.star = el('button', { type: 'button', class: 'gx-star', onclick: () => {
       if (!v.N) return;
       const on = isFav(v.N.slug);
-      if (!on && !addFav(v.N.slug, lawLabel(v.N.slug, v.N.lawAbbr))) { toast('Es sind schon ' + FAV_MAX + ' Favoriten gespeichert.'); return; }
-      if (on) removeFav(v.N.slug);
+      if (on) removeFav(v.N.slug); else addFav(v.N.slug, lawLabel(v.N.slug, v.N.lawAbbr));
       toast(lawLabel(v.N.slug, v.N.lawAbbr) + (on ? ' aus den Favoriten entfernt' : ' steht jetzt bei den Favoriten'));
       [viewA, viewB].forEach(x => x && x.syncStar());
     } }, icon('star'));
@@ -1495,7 +1511,9 @@
     v.nextArrow = el('a', { class: 'gx-gnav gx-off', href: '#' }, icon('right'));
     v.groupLabel = el('span', { class: 'gx-glabel' });
     v.gbar = el('div', { class: 'gx-gbar' }, v.prevArrow, v.groupLabel, v.nextArrow);
-    v.col = el('div', { class: 'gx-col' }, v.cbar, v.gbar, v.mainWrap);
+    // mit Parallelansicht hat jede Seite ihren eigenen Umschalter, der in der oberen Leiste ist dann ausgeblendet
+    v.mbar = el('div', { class: 'gx-mbar' }, modeSeg(v));
+    v.col = el('div', { class: 'gx-col' }, v.cbar, v.mbar, v.gbar, v.mainWrap);
 
     if (!isMain) {
       v.root.append(grip('gx-pgrip', document.documentElement, '--pane', ev => Math.max(420, Math.min(innerWidth - 420, Math.round(innerWidth - ev.clientX))), 'gx-pane-w'));
@@ -1560,7 +1578,7 @@
       const q = v.pendingQ; v.pendingQ = null;
       // Norm steht schon in der angezeigten Abschnittsansicht: nur dorthin springen
       const file = url.split('/').pop();
-      const sib = !force && v.N && MODE() !== 'norm' && v.N.slug === url.split('/').filter(Boolean)[0] && v.stream.querySelector('[data-file="' + file + '"]');
+      const sib = !force && v.N && MODE(v) !== 'norm' && v.N.slug === url.split('/').filter(Boolean)[0] && v.stream.querySelector('[data-file="' + file + '"]');
       if (sib) {
         if (v.article) v.article.classList.remove('gx-cur-norm');
         sib.classList.add('gx-cur-norm');
@@ -1569,7 +1587,7 @@
         if (isMain) document.title = sib.dataset.title || document.title;
         else sessionStorage.setItem('gx-pane', url);
         v.userScrolled = false; v.toCurrent();
-        if (MODE() === 'gesetz' && v.syncToc) v.syncToc(file);
+        if (MODE(v) === 'gesetz' && v.syncToc) v.syncToc(file);
         return;
       }
       v.syncToc = null; v.stepNorm = null;
@@ -1584,7 +1602,7 @@
       if (!N) { v.stream.replaceChildren(el('p', { class: 'gx-phint', text: 'Diese Norm konnte nicht geladen werden.' })); return; }
       v.url = url; v.N = N;
       const ctx = { slug: N.slug, file: N.file };
-      v.lawEl.textContent = N.lawName; v.lawEl.title = N.lawName;
+      v.lawEl.textContent = N.lawName; v.lawEl.title = N.lawName; v.lawEl.dataset.short = lawLabel(N.slug, N.lawAbbr);
       v.lawEl.href = '/' + N.slug + '/index.html';
       noteRecent(N.slug, N.lawAbbr);
       v.syncStar();
@@ -1609,7 +1627,7 @@
         return;
       }
       if (id !== v.loadId) return;
-      const mode = MODE();
+      const mode = MODE(v);
       const base = '/' + N.slug + '/';
       if (d.some(x => x.g)) {
         const l = d.filter(x => x.f), k = l.findIndex(x => x.f === N.file);
@@ -1668,7 +1686,7 @@
         const [a0, b0] = groupBounds(d, k);
         const lab = (j, pre) => { const h = headingBefore(d, j); return pre + ': ' + (h ? h.h + (h.n ? ' · ' + h.n : '') : splitEntry(d[j].x)[0]); };
         let p = -1;
-        if (k > a0 && MODE() === 'gesetz') p = a0;
+        if (k > a0 && MODE(v) === 'gesetz') p = a0;
         else { let i = a0 - 1; while (i >= 0 && !d[i].f) i--; if (i >= 0) p = groupBounds(d, i)[0]; }
         let q = b0 + 1; while (q < d.length && !d[q].f) q++;
         if (q >= d.length) q = -1;
@@ -1850,6 +1868,21 @@
     v.main.addEventListener('scroll', onScroll, { passive: true });
   }
 
+  // Umschalter Norm / Abschnitt / Gesamtansicht für eine Ansicht
+  function modeSeg(v) {
+    const defs = [['norm', 'Norm', 'Nur die aufgerufene Norm'], ['abschnitt', 'Abschnitt', 'Alle Normen der Gliederungseinheit'], ['gesetz', 'Gesamtansicht', 'Das ganze Gesetz untereinander']];
+    const btns = defs.map(([m, text, title]) => el('button', { type: 'button', title, text, onclick: () => {
+      if (m === MODE(v)) return;
+      store(modeKey(v), m);
+      document.querySelectorAll('.gx-seg').forEach(x => x._sync());
+      if (v.url) v.load(v.url, null, true);
+    } }));
+    const seg = el('div', { class: 'gx-seg', role: 'group', 'aria-label': 'Anzeige' }, ...btns);
+    seg._sync = () => btns.forEach((b, k) => b.setAttribute('aria-pressed', String(MODE(v) === defs[k][0])));
+    seg._sync();
+    return seg;
+  }
+
   function openSplit(url, restoring) {
     if (!viewB) {
       viewB = createView(false);
@@ -1888,23 +1921,13 @@
     activeView = viewA;
 
     // Obere Leiste: nur Einstellungen, die für beide Seiten gelten
-    const bNorm = el('button', { type: 'button', title: 'Nur die aufgerufene Norm', text: 'Norm', onclick: () => setMode('norm') });
-    const bAbs = el('button', { type: 'button', title: 'Alle Normen der Gliederungseinheit', text: 'Abschnitt', onclick: () => setMode('abschnitt') });
-    const bLaw = el('button', { type: 'button', title: 'Das ganze Gesetz untereinander', text: 'Gesamtansicht', onclick: () => setMode('gesetz') });
-    const syncMode = () => { bNorm.setAttribute('aria-pressed', String(MODE() === 'norm')); bAbs.setAttribute('aria-pressed', String(MODE() === 'abschnitt')); bLaw.setAttribute('aria-pressed', String(MODE() === 'gesetz')); };
-    const setMode = m => {
-      if (m === MODE()) return;
-      store('gx-mode', m); syncMode();
-      [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); });
-    };
-    syncMode();
-    const seg = el('div', { class: 'gx-seg', role: 'group', 'aria-label': 'Anzeige' }, bNorm, bAbs, bLaw);
+    const seg = modeSeg(viewA);
     const splitBtn = el('button', { class: 'gx-hbtn gx-splitbtn', type: 'button', 'aria-pressed': 'false', title: 'Zweites Gesetz daneben öffnen', onclick: () => (viewB ? closeSplit() : openSplit(null)) },
       icon('columns'), el('span', { text: 'Parallelansicht' }));
     const { themeBtn, syncTheme } = themeButton();
     const optWrap = optionsButton(() => [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); }));
     const header = el('header', { class: 'gx-head' },
-      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', title: 'Zur Startseite', 'aria-label': 'Startseite' }, icon('home'), el('span', { text: 'Startseite' })), seg, splitBtn),
+      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', title: 'Zur Startseite', 'aria-label': 'Startseite' }, icon('home'), el('span', { text: 'Startseite' })), splitBtn, seg),
       el('div', { class: 'gx-head-r' }, themeBtn, viewSwitch(true), optWrap, tourButton('norm')));
 
     document.body.replaceChildren(header, el('div', { class: 'gx-views' }, viewA.root));
@@ -2003,9 +2026,9 @@
       const v = activeView || viewA;
       if (e.key === '/' && !typing) { e.preventDefault(); v.input.focus(); v.input.select(); }
       else if (e.key === 'Escape') { document.activeElement.blur && document.activeElement.blur(); closePop(); }
-      else if (!typing && e.key === 'ArrowLeft' && v.prevTarget) { e.preventDefault(); MODE() === 'gesetz' ? v.keyJump(v.prevTarget) : v.go(v.prevTarget); }
-      else if (!typing && e.key === 'ArrowRight' && v.nextTarget) { e.preventDefault(); MODE() === 'gesetz' ? v.keyJump(v.nextTarget) : v.go(v.nextTarget); }
-      else if (!typing && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && MODE() !== 'norm' && v.stepNorm) { e.preventDefault(); v.stepNorm(e.key === 'ArrowDown' ? 1 : -1); }
+      else if (!typing && e.key === 'ArrowLeft' && v.prevTarget) { e.preventDefault(); MODE(v) === 'gesetz' ? v.keyJump(v.prevTarget) : v.go(v.prevTarget); }
+      else if (!typing && e.key === 'ArrowRight' && v.nextTarget) { e.preventDefault(); MODE(v) === 'gesetz' ? v.keyJump(v.nextTarget) : v.go(v.nextTarget); }
+      else if (!typing && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && MODE(v) !== 'norm' && v.stepNorm) { e.preventDefault(); v.stepNorm(e.key === 'ArrowDown' ? 1 : -1); }
     });
 
     showNews();
@@ -2054,7 +2077,6 @@
   const themeSyncs = [];
   const themeAuto = () => { const t = store('gx-theme'); return t !== 'dark' && t !== 'light'; };
   const themeChanged = () => { applyTheme(); themeSyncs.forEach(f => f()); };
-  const dropStore = k => { try { localStorage.removeItem(k); } catch (e) { /* ignorieren */ } };
   function themeButton() {
     const themeIcon = el('span', { class: 'gx-ticon' });
     const themeLabel = el('span', { class: 'gx-tlabel' });
@@ -2082,17 +2104,17 @@
   const keyRow = (keys, text) => el('div', { class: 'gx-tkey' }, el('span', {}, ...keys.map(k => el('kbd', { text: k }))), el('span', { text }));
   const TOURS = {
     home: [
-      { title: 'Willkommen!', text: 'Hier siehst du in vier kurzen Schritten, was es mit dieser Seite auf sich hat.' },
+      { title: 'Willkommen!', text: 'Hier siehst du in vier kurzen Schritten, was es mit dieser Seite auf sich hat. Über das „?“ oben rechts kannst du sie jederzeit wiederholen.' },
       { title: 'Keine neue Website', text: 'Du bist weiterhin auf gesetze-im-internet.de, wie du oben in der Adresszeile siehst. Das Skript ändert nur, wie die Website in deinem Browser angezeigt wird.', address: true },
       { title: 'Zurück zur alten Ansicht', text: 'Mit diesem Schalter wechselst du jederzeit zur alten Ansicht und wieder zurück. Probier es gerne aus, das Tutorial geht danach hier weiter.', at: () => [document.querySelector('.gx-switch')] },
       { title: 'Hell und dunkel', text: 'Hier schaltest du den Nachtmodus ein und aus. Solange du nichts auswählst, richtet sich die Seite nach deinem System.', at: () => [document.querySelector('.gx-themebtn')] },
       { title: 'Optionen', text: 'Hier findest du weitere Einstellungen, zB zu Legaldefinitionen und zum Kopieren von Zitaten.', at: optParts, gap: 2, enter: () => showOpts(true), leave: () => showOpts(false) }
     ],
     norm: [
-      { title: 'Drei Ansichten', text: '„Norm“ zeigt nur die aufgerufene Norm, „Abschnitt“ alle Normen der Gliederungseinheit und „Gesamtansicht“ das ganze Gesetz untereinander.', at: () => [document.querySelector('.gx-seg')] },
-      { title: 'Parallelansicht', text: 'Öffnet rechts ein zweites Fenster, zB für ein anderes Gesetz. Ein weiterer Klick schließt es wieder.', at: () => [document.querySelector('.gx-splitbtn')] },
+      { title: 'Drei Ansichten', text: '„Norm“ zeigt nur die aufgerufene Norm, „Abschnitt“ alle Normen der Gliederungseinheit und „Gesamtansicht“ das ganze Gesetz untereinander.', at: () => [...document.querySelectorAll('.gx-seg')].filter(x => x.offsetWidth) },
+      { title: 'Parallelansicht', text: 'Öffnet rechts ein zweites Fenster, zB für ein anderes Gesetz. Jede Seite hat dann ihren eigenen Umschalter für die drei Ansichten. Ein weiterer Klick schließt es wieder.', at: () => [document.querySelector('.gx-splitbtn')] },
       { title: 'Tastatursteuerung', text: 'Die Pfeiltasten kannst du hier gleich ausprobieren.', at: () => [document.querySelector('.gx-view-a .gx-col')], inside: true, keys: true,
-        extra: () => MODE() === 'norm' ? [keyRow(['←', '→'], 'vorige / nächste Norm'), keyRow(['/'], 'Suche')]
+        extra: () => MODE(viewA) === 'norm' ? [keyRow(['←', '→'], 'vorige / nächste Norm'), keyRow(['/'], 'Suche')]
           : [keyRow(['↑', '↓'], 'vorige / nächste Norm'), keyRow(['←', '→'], 'voriger / nächster Abschnitt'), keyRow(['/'], 'Suche')] }
     ]
   };
@@ -2190,18 +2212,18 @@
   }
 
   // ---------- Startseite ----------
-  const FAV_MAX = 5, RECENT_MAX = 5;
+  const RECENT_MAX = 5;
   const AREAS = [
     ['Zivilrecht', { BGB: 'bgb', ZPO: 'zpo', GVG: 'gvg', HGB: 'hgb', GmbHG: 'gmbhg', InsO: 'inso', StVG: 'stvg', StVO: 'stvo_2013', ProdHaftG: 'prodhaftg_2026' }],
     ['Strafrecht', { StGB: 'stgb', StPO: 'stpo', JGG: 'jgg', OWiG: 'owig_1968', BtMG: 'btmg_1981', KCanG: 'kcang', BZRG: 'bzrg' }],
     ['Öffentliches Recht', { GG: 'gg', BVerfGG: 'bverfgg', VwGO: 'vwgo', VwVfG: 'vwvfg', VwVG: 'vwvg', VwZG: 'vwzg_2005', BauGB: 'bbaug', BauNVO: 'baunvo', BImSchG: 'bimschg', GewO: 'gewo' }]
   ];
   const FEATURES = [
-    ['Bessere Verweise', 'Verweise auf andere Normen sind verlinkt. Bei Verweisen innerhalb einer Norm (zB „Absatz 2 Satz 1“) wird die gemeinte Stelle farbig hervorgehoben. Auf Wunsch werden auch Legaldefinitionen verlinkt.'],
-    ['Vorschau', 'Fährst du mit der Maus über einen Verweis, erscheint der Text der Norm in einem kleinen Fenster. Nennt der Verweis einen Absatz, siehst du genau diesen Absatz.'],
-    ['Drei Ansichten', 'Eine einzelne Norm, der übergeordnete Abschnitt oder das ganze Gesetz.'],
+    ['Bessere Verweise', 'Normen sind verlinkt. Interne Verweise werden beim Hovern farbig hervorgehoben. Optional ist auch die Verlinkung von Legaldefinitionen möglich.'],
+    ['Vorschau', 'Beim Hovern über einen Verweis wird eine (ggf. absatzgenaue) Vorschau angezeigt.'],
+    ['Drei Ansichten', 'Es kann wahlweise eine einzelne Norm, der übergeordnete Abschnitt oder das ganze Gesetz angezeigt werden.'],
     ['Parallelansicht', 'Es können auch zwei Gesetze nebeneinander angezeigt werden.'],
-    ['Weiteres', 'Nachtmodus, Suchfunktion, Tastatursteuerung, Wechsel zur alten Ansicht und vieles mehr.']
+    ['Weiteres', 'Nachtmodus, Suchfunktion, Tastatursteuerung, Wechsel zur alten Ansicht – und vieles mehr.']
   ];
 
   // Listen als [[Adresse, Kürzel], …]
@@ -2214,11 +2236,7 @@
   };
   const isFav = slug => readList('gx-favs').some(x => x[0] === slug);
   function addFav(slug, label) {
-    const l = readList('gx-favs');
-    if (l.some(x => x[0] === slug)) return true;
-    if (l.length >= FAV_MAX) return false;
-    store('gx-favs', JSON.stringify([...l, [slug, label]]));
-    return true;
+    if (!isFav(slug)) store('gx-favs', JSON.stringify([...readList('gx-favs'), [slug, label]]));
   }
   function removeFav(slug) { store('gx-favs', JSON.stringify(readList('gx-favs').filter(x => x[0] !== slug))); }
   function noteRecent(slug, abbr) {
@@ -2256,7 +2274,6 @@
       const l = readList('gx-favs');
       favs.replaceChildren(...l.map(([slug, label]) => el('span', { class: 'gx-fav' }, lawLink(slug, label),
         el('button', { type: 'button', class: 'gx-favx', title: label + ' entfernen', 'aria-label': label + ' aus den Favoriten entfernen', text: '×', onclick: () => { removeFav(slug); drawFavs(); } }))));
-      if (l.length >= FAV_MAX) { adding = false; return; }
       if (adding) { const p = favPicker(); favs.append(p); p.querySelector('input').focus(); }
       else favs.append(el('button', { type: 'button', class: 'gx-law gx-favadd', text: '+ Gesetz hinzufügen', onclick: () => { adding = true; drawFavs(); } }));
     };
@@ -2324,7 +2341,9 @@
       if (e.key === '/') { e.preventDefault(); viewA.input.focus(); }
     });
     const cont = tourPending();
-    if (cont && cont < TOURS.home.length) { sessionStorage.removeItem(TOUR_KEY); startTour('home', cont); } else showNews();
+    if (cont && cont < TOURS.home.length) { sessionStorage.removeItem(TOUR_KEY); startTour('home', cont); }
+    else if (introState() === 'offen') { GM_setValue('gx-intro', 'fertig'); store('gx-seen', VERSION); startTour('home', 0); }
+    else showNews();
   }
 
   // Hell / Dunkel: ohne eigene Wahl folgt die Seite der Systemeinstellung
@@ -2408,11 +2427,24 @@
     document.body.append(box);
   }
 
+  // Einstellungen und Favoriten liegen im Speicher des Skript-Managers (Tampermonkey) und überstehen damit das Löschen
+  // von Cookies und Websitedaten. Der Verlauf bleibt bewusst nur bei den Websitedaten und verschwindet mit ihnen.
+  function gmStore(k) { return k !== 'gx-recent' && typeof GM_getValue === 'function' && typeof GM_setValue === 'function'; }
   function store(k, v) {
     try {
-      if (v === undefined) return localStorage.getItem(k);
+      if (v === undefined) {
+        const g = gmStore(k) ? GM_getValue(k, null) : null;
+        return g != null ? String(g) : localStorage.getItem(k);
+      }
+      if (gmStore(k)) GM_setValue(k, String(v));
       localStorage.setItem(k, String(v));
     } catch (e) { return null; }
+  }
+  function dropStore(k) {
+    try {
+      if (gmStore(k)) { if (typeof GM_deleteValue === 'function') GM_deleteValue(k); else GM_setValue(k, null); }
+      localStorage.removeItem(k);
+    } catch (e) { /* ignorieren */ }
   }
 
   function icon(name) {
@@ -2471,6 +2503,10 @@ body.gx{overflow:hidden}
 .gx-seg button{border:0;background:var(--page);font:inherit;font-size:13px;font-weight:500;color:var(--mute);padding:0 14px;cursor:pointer}
 .gx-seg button+button{border-left:1px solid var(--fieldline)}
 .gx-seg button[aria-pressed="true"]{background:var(--box);color:var(--head)}
+/* Parallelansicht: Kürzel statt des vollen Namens, damit die Suche Platz hat */
+.gx-split .gx-vlaw{font-size:0}.gx-split .gx-vlaw::after{content:attr(data-short);font-size:15px}.gx-split .gx-search kbd{display:none}
+.gx-mbar{display:none;justify-content:center;padding:10px 16px 0;flex-shrink:0}.gx-split .gx-mbar{display:flex}.gx-split .gx-view-b:not(.gx-has) .gx-mbar,.gx-split .gx-head .gx-seg{display:none}
+.gx-mbar .gx-seg{height:30px}.gx-mbar .gx-seg button{font-size:12.5px;padding:0 12px}
 .gx-hbtn{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--fieldline);border-radius:8px;background:var(--page);font:inherit;font-size:13px;font-weight:500;color:var(--mute);cursor:pointer;white-space:nowrap}
 .gx-hbtn:hover{color:var(--head)}
 .gx-optwrap{position:relative}.gx-optbtn{padding:0 9px}
