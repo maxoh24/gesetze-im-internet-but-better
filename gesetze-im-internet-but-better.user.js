@@ -2559,7 +2559,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-search{margin:0;width:100%;max-width:320px;display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border:1px solid var(--fieldline);border-radius:8px;background:var(--field);color:var(--faint)}
 .gx-search:focus-within{border-color:var(--ul)}
 .gx-search input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:14px;color:var(--head);outline:none}
-.gx-search{position:relative}
+.gx-search{position:relative}.gx-search input:placeholder-shown{text-overflow:ellipsis}
 .gx-sres{position:absolute;top:calc(100% + 6px);left:0;z-index:45;width:520px;max-width:calc(100vw - 40px);max-height:70vh;overflow-y:auto;background:var(--page);border:1px solid var(--fieldline);border-radius:8px;box-shadow:0 8px 28px var(--shadow);padding:4px 0;cursor:default}
 .gx-sres-r{left:auto;right:0}
 .gx-shead{padding:8px 14px 6px;font-size:12px;color:var(--mute)}.gx-shead2{border-top:1px solid var(--line);margin-top:4px}
