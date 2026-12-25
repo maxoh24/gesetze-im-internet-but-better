@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.5
+// @version      1.5.6
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.6', neu: [] },
     { v: '1.5.5', neu: [] },
     { v: '1.5.4', neu: [] },
     { v: '1.5.3', neu: [] },
@@ -743,6 +744,13 @@
       if (host) return lits([host], ref.dataset.ilit);
       return absEls.flatMap(e => pick([...e.querySelectorAll('dd[data-nr]')].filter(isLit), 'nr', ref.dataset.ilit));
     }
+    // "Satz 2" in einer Nummer mit eigener Satzzählung (EStG)
+    if (ref.dataset.isatz && !ref.dataset.iabs) {
+      let dd = ref.closest('dd');
+      while (dd && !dd.querySelector('.gx-isen')) dd = dd.parentElement.closest('dd');
+      const own = dd ? pick([...dd.querySelectorAll('.gx-isen')].filter(x => x.closest('dd') === dd), 'satz', ref.dataset.isatz) : [];
+      if (own.length) return own;
+    }
     if (ref.dataset.isatz) return absEls.flatMap(e => pick([...e.querySelectorAll('.gx-sen')], 'satz', ref.dataset.isatz)).flatMap(sen => {
       // Satz, der in eine Aufzählung mündet ("…, so ermäßigt sich 1. … 2. …"): die Aufzählung gehört dazu
       const out = [sen];
@@ -755,8 +763,13 @@
 
 
 
+  // Im amtlichen Text fehlt vereinzelt das Leerzeichen zwischen zwei Sätzen ("verlangen kann.Für Forderungen", § 1 Abs. 2 PfandBG).
+  // Eng gefasst, damit "e.V.", "z.B." oder "NRW.Bank" unberührt bleiben.
+  const SENT_GAP = /([a-zäöüß]{3}\)?[.!?])(?=[A-ZÄÖÜ][a-zäöüß]{2})/g;
+  function sentGaps(t) { return t.replace(SENT_GAP, '$1 '); }
+
   // § und Nummer nie trennen
-  function nbsp(t) { return t.replace(/(§§?|Art\.|Artikeln|Artikels|Artikel)\s+(?=\d)/g, '$1\u00a0'); }
+  function nbsp(t) { return sentGaps(t).replace(/(§§?|Art\.|Artikeln|Artikels|Artikel)\s+(?=\d)/g, '$1\u00a0'); }
 
   // ---------- Sätze trennen ----------
   function splitSentences(text) {
@@ -766,7 +779,7 @@
     let m;
     while ((m = re.exec(text))) {
       const before = text.slice(begin, m.index);
-      const w = (before.match(/(\S+)$/) || [''])[1];
+      const w = (before.match(/(\S+)$/) || ['', ''])[1];
       const bare = w.replace(/^[(„"]/, '').toLowerCase();
       const nextWord = (text.slice(m.index + m[0].length).match(/^\S+/) || [''])[0];
       if (/^\d+$/.test(bare) && MONTHS.test(nextWord)) continue; // 25. Mai, 1. Januar
@@ -780,11 +793,22 @@
     return out.filter(s => s.trim());
   }
 
+  // Amtliche Satzziffern (EStG, KStG: <sup class="Rec">1</sup>) gehen der eigenen Zählung vor.
+  // recText ersetzt sie durch unsichtbare Marken, damit die Ziffer nicht am ersten Wort klebt ("1Knüpfen").
+  const REC = /\uE000(\d+)\uE001/;
+  function recText(node, mark) {
+    if (!node.querySelector('sup.Rec')) return node.textContent;
+    const c = node.cloneNode(true);
+    c.querySelectorAll('sup.Rec').forEach(x => x.replaceWith(mark ? '\uE000' + x.textContent.trim() + '\uE001' : ' '));
+    return c.textContent;
+  }
+
   function renderAbsatz(src, ctx) {
     ctx = ctx || CTX;
+    const official = !!src.querySelector('sup.Rec');
     const p = el('div', { class: 'gx-abs' });
     const complex = src.querySelector('dl, table, img, pre');
-    let text = nbsp(src.textContent.replace(/\s+/g, ' ').trim());
+    let text = nbsp(recText(src, true).replace(/\s+/g, ' ').trim());
     if (!complex) {
       // Textnachweise wie "(+++ § 575a Abs. 1: Zur Anwendung vgl. … +++)" dezent setzen
       if (/^\(\+\+\+/.test(text)) { p.classList.add('gx-tn'); p.append(linkify(text, ctx)); return p; }
@@ -794,10 +818,18 @@
       p.dataset.abs = num ? num.slice(1, -1) : '';
       const c2 = Object.assign({}, ctx, { abs: p.dataset.abs });
       if (num) p.append(el('span', { class: 'gx-num', text: num + ' ' }));
-      const sents = splitSentences(text);
+      const nums = [];
+      let sents;
+      if (official) {
+        const bits = text.split(REC); // [davor, Ziffer, Satz, Ziffer, Satz …]
+        sents = bits[0].trim() ? [bits[0].trim()] : [];
+        if (sents.length) nums.push('');
+        for (let i = 1; i < bits.length; i += 2) { nums.push(bits[i]); sents.push(bits[i + 1].trim()); }
+      } else sents = splitSentences(text);
       sents.forEach((s, i) => {
-        const sp = el('span', { class: 'gx-sen', 'data-satz': String(i + 1) });
-        if (sents.length > 1) sp.append(el('sup', { class: 'gx-s', text: String(i + 1) }));
+        const no = official ? nums[i] : String(i + 1);
+        const sp = el('span', { class: 'gx-sen', 'data-satz': no || '1' });
+        if (no && sents.length > 1) sp.append(el('sup', { class: 'gx-s', text: no }));
         sp.append(linkify(s, c2));
         p.append(sp);
         if (i < sents.length - 1) p.append(' ');
@@ -816,8 +848,25 @@
       const dd = dt.nextElementSibling;
       if (dd && dd.tagName === 'DD') dd.dataset.nr = dt.textContent.trim().replace(/[.)]$/, '');
     });
+    const recOf = new Map(); // Textknoten → amtliche Satzziffer
+    if (official) {
+      clone.querySelectorAll('sup.Rec').forEach(x => {
+        const no = x.textContent.trim();
+        if (x.parentNode === clone) {
+          const nx = x.nextSibling;
+          if (nx && nx.nodeType === 3) recOf.set(nx, no);
+          else { const t = document.createTextNode('\u200b'); x.after(t); recOf.set(t, no); }
+          x.remove();
+          return;
+        }
+        // Satzziffern innerhalb einer Nummer: eigene Zählung, "Satz 2" meint dort den Satz der Nummer
+        const sp = el('span', { class: 'gx-isen', 'data-satz': no }, el('sup', { class: 'gx-rec', text: no }));
+        for (let nx = x.nextSibling; nx && !(nx.nodeType === 1 && nx.matches('sup.Rec'));) { const k = nx.nextSibling; sp.append(nx); nx = k; }
+        x.replaceWith(sp);
+      });
+    }
     const runs = [...clone.childNodes].filter(n => n.nodeType === 3 && n.data.trim());
-    const parts = runs.map(n => splitSentences(nbsp(n.data.replace(/\s+/g, ' ').trim())));
+    const parts = runs.map(n => { const t = nbsp(n.data.replace(/\s+/g, ' ').trim()); return official ? [t] : splitSentences(t); });
     let total = 1;
     parts.forEach((ps, i) => { total += ps.length - 1; if (i > 0 && /^[A-ZÄÖÜ]/.test(ps[0] || '')) total++; });
     let counter = 0;
@@ -830,8 +879,13 @@
           const mm = t.match(/^\((\d+[a-z]?)\)\s*/);
           if (mm) { f.append(el('span', { class: 'gx-num', text: mm[0].trim() + ' ' })); t = t.slice(mm[0].length); }
         }
-        const starts = (i === 0 && j === 0) || j > 0 || /^[A-ZÄÖÜ]/.test(t);
+        if (official && !t) return; // nur die Absatzzahl, der Satz folgt mit eigener Ziffer
         const sp = el('span', { class: 'gx-sen' });
+        if (official) {
+          const no = recOf.get(n);
+          if (no) { counter = parseInt(no, 10); sp.append(el('sup', { class: 'gx-s', text: no })); }
+        }
+        const starts = !official && ((i === 0 && j === 0) || j > 0 || /^[A-ZÄÖÜ]/.test(t));
         if (starts && total > 1) sp.append(el('sup', { class: 'gx-s', text: String(++counter) }));
         else if (starts) counter++;
         sp.dataset.satz = String(Math.max(1, counter));
@@ -849,6 +903,7 @@
       if (n.parentElement.closest('a, .gx-s, .gx-num, .gx-sen')) continue;
       if (n.parentElement === clone) continue; // schon verarbeitet
       if (/§|Art|Abs|Satz|Sätz|Numm|Nr\.|Buchst|Abschnitt|Titel|Buch|Teil|Kapitel/.test(n.data)) n.replaceWith(linkify(nbsp(n.data), c2));
+      else { const g = sentGaps(n.data); if (g !== n.data) n.data = g; }
     }
     clone.className = 'gx-abs gx-complex';
     return clone;
@@ -861,7 +916,7 @@
   function loadFullText(slug) {
     if (!ftMem.has(slug)) ftMem.set(slug, loadGA(slug).then(doc => !doc ? [] : gaNorms(doc).map(({ n, bez, file }) => {
       const tit = ((n.querySelector('.jnentitel') || {}).textContent || '').replace(/\s+/g, ' ').trim();
-      const text = [...n.querySelectorAll('.jurAbsatz')].map(a => a.textContent).join(' ').replace(/\s+/g, ' ').trim();
+      const text = sentGaps([...n.querySelectorAll('.jurAbsatz')].map(a => recText(a)).join(' ').replace(/\s+/g, ' ').trim());
       if (!text || /^\(?(weggefallen|aufgehoben)\)?$/i.test(text)) return null;
       return { bez, file, tit, text, lc: (tit + ' ' + text).toLowerCase(), tl: tit.toLowerCase() };
     }).filter(Boolean)).catch(e => { ftMem.delete(slug); throw e; }));
@@ -1023,7 +1078,7 @@
     return defMem.get(slug);
   }
   async function loadDefsRaw(slug) {
-    const key = 'gx-defs4:' + slug;
+    const key = 'gx-defs5:' + slug;
     try {
       const c = JSON.parse(localStorage.getItem(key) || 'null');
       if (c && Date.now() - c.t < 7 * 864e5) return c.d;
@@ -1110,19 +1165,29 @@
         for (const b of [ja, ...ja.querySelectorAll('dd')]) {
           const c = b.cloneNode(true);
           c.querySelectorAll('dl').forEach(x => x.remove());
-          const t = c.textContent.replace(/\s+/g, ' ').trim();
+          // amtliche Satzziffern sind sichere Satzgrenzen: Marke → Leerzeichen, Stelle merken
+          const cuts = [];
+          const t = sentGaps(recText(c, true).replace(/\s+/g, ' ').trim()).split(/\s*\uE000\d+\uE001/).reduce((a, x) => { const l = a + (a ? ' ' : ''); if (a) cuts.push(l.length); return l + x.trim(); }, '');
+          // Satzgrenzen wie in der Normansicht, damit "§ 4 Abs. 3" nicht als Satzende gilt
+          const bounds = [];
+          if (cuts.length) [0, ...cuts].forEach((a, i, all) => bounds.push([a, i + 1 < all.length ? all[i + 1] - 1 : t.length]));
+          else for (let at = 0, ss = splitSentences(t), i = 0; i < ss.length; i++) { const a = t.indexOf(ss[i], at); at = a + ss[i].length; bounds.push([a, at]); }
           for (const mm of t.matchAll(/\(([^()]{2,80})\)/g)) {
             if (!t.slice(0, mm.index).replace(/^\(\d+[a-z]?\)\s*/, '').trim()) continue; // Zwischenüberschrift einer Nummer
             const inner = mm[1].trim();
             if (/\d|§|Art\.|Abs\.|BGBl|z\.\s?B\.|vgl\.|siehe|usw|weggefallen|aufgehoben|\/|Satz|Nummer|Absatz/.test(inner)) continue;
             const parts = inner.split(/,\s*|\s+oder\s+/);
             if (parts.some(p => /-$/.test(p.trim()))) continue; // "Finanz-, Investitions- und Personalplanung"
-            const pd = t.lastIndexOf('. ', mm.index), ps = t.lastIndexOf('; ', mm.index);
-            const s0 = Math.max(pd < 0 ? 0 : pd + 2, ps < 0 ? 0 : ps + 2);
-            let s1 = t.indexOf('. ', mm.index + mm[0].length);
-            s1 = s1 < 0 ? t.length : s1 + 1;
+            const [b0, s1] = bounds.find(b => mm.index < b[1]) || [0, t.length];
+            const ps = t.lastIndexOf('; ', mm.index);
+            const s0 = Math.max(b0, ps < 0 ? 0 : ps + 2);
             let sent = t.slice(s0, s1).replace(/^\(\d+[a-z]?\)\s*/, '');
-            if (sent.length > 420) sent = sent.slice(0, 420) + ' …';
+            if (sent.length > 420) { // langer Satz: der Ausschnitt muss den Begriff enthalten
+              const at = Math.max(0, sent.indexOf(mm[0])), end = at + mm[0].length;
+              const a = end <= 420 ? 0 : sent.indexOf(' ', end - 380) + 1;
+              const rest = sent.slice(a, a + 420);
+              sent = (a ? '… ' : '') + (a + 420 < sent.length ? rest.replace(/\s+\S*$/, '') + ' …' : rest);
+            }
             for (const p of parts) {
               const x = p.trim();
               if (seen.has(x) || !defOk(x, slug)) continue;
@@ -2053,9 +2118,9 @@
     const { themeBtn, syncTheme } = themeButton();
     const optWrap = optionsButton(() => [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); }));
     const header = el('header', { class: 'gx-head' },
-      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', 'data-tip': 'Startseite', 'aria-label': 'Startseite' }, icon('home')), splitBtn, themeBtn),
+      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', 'data-tip': 'Startseite', 'aria-label': 'Startseite' }, icon('home')), splitBtn),
       lawBar = el('nav', { class: 'gx-hlaws', 'aria-label': 'Gesetze' }),
-      el('div', { class: 'gx-head-r' }, viewSwitch(true), optWrap, tourButton('norm')));
+      el('div', { class: 'gx-head-r' }, themeBtn, optWrap, tourButton('norm'), viewSwitch(true)));
 
     document.body.replaceChildren(header, el('div', { class: 'gx-views' }, viewA.root));
     document.body.className = 'gx' + (store('gx-cite') === '1' ? ' gx-cite' : '');
@@ -2493,7 +2558,7 @@
     const ext = (href, text) => el('a', { href, text, target: '_blank', rel: 'noopener' });
     const repo = CHANGELOG_URL.split('/blob/')[0];
     document.body.replaceChildren(
-      el('header', { class: 'gx-head' }, el('div', { class: 'gx-head-l' }, themeBtn), el('div', { class: 'gx-head-r' }, viewSwitch(true), optionsButton(() => {}), tourButton('home'))),
+      el('header', { class: 'gx-head' }, el('div', { class: 'gx-head-l' }), el('div', { class: 'gx-head-r' }, themeBtn, optionsButton(() => {}), tourButton('home'), viewSwitch(true))),
       el('main', { class: 'gx-home' }, el('div', { class: 'gx-hin' },
         el('h1', {}, 'Gesetze im Internet ', el('span', { text: '(but better)' })), form,
         el('section', { class: 'gx-hrows', 'aria-label': 'Eigene Gesetze' }, row('Favoriten', favs), row('Verlauf', recent)),
@@ -2682,7 +2747,7 @@ body.gx{overflow:hidden}
 .gx-head{position:relative;z-index:20;height:52px;background:var(--page);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:20px;padding:0 20px}
 .gx-head-l,.gx-head-r{display:flex;align-items:center;gap:10px;min-width:0}
 .gx-head-l,.gx-head-r{flex-shrink:0}.gx-head-r{margin-left:auto}
-.gx-hlaws{min-width:0;display:flex;gap:18px}
+.gx-hlaws{min-width:0;display:flex;gap:36px;margin-left:24px}
 .gx-hgroup{display:flex;align-items:center;gap:6px;min-width:0;flex-shrink:1}.gx-hgroup+.gx-hgroup{flex-shrink:50}
 .gx-hicon{display:flex}.gx-hi-star{color:var(--star)}.gx-hi-star svg{fill:currentColor}.gx-hi-clock{color:var(--clock)}.gx-hicon svg{width:14px;height:14px}
 .gx-hlist{display:flex;flex-wrap:wrap;gap:0 2px;height:26px;overflow:hidden;min-width:0}
@@ -2853,7 +2918,7 @@ dd.gx-flash,div.gx-flash{box-shadow:0 0 0 6px var(--hlt)}
 .gx-toast.gx-on{opacity:1;transform:translate(-50%,0)}
 .gx-hl{background:var(--hlt);box-shadow:0 0 0 2px var(--hlt);border-radius:3px;transition:background .12s}
 div.gx-hl,dd.gx-hl{box-shadow:0 0 0 6px var(--hlt)}
-.gx-s{font-size:.7em;line-height:0;vertical-align:baseline;position:relative;top:-.45em;color:var(--faint);margin:0 1px}
+.gx-s,.gx-rec{font-size:.7em;line-height:0;vertical-align:baseline;position:relative;top:-.45em;color:var(--faint);margin:0 1px}
 .gx-complex dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:8px 0}
 .gx-complex dt{color:var(--faint)}.gx-complex dd{margin:0}
 .gx-complex .jurAbsatz{margin:0}
