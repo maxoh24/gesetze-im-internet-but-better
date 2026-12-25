@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.5.6 (26.12.2026)
+- Der Nachtmodus sitzt wieder rechts. Die Reihenfolge dort ist jetzt: Nachtmodus, Optionen, „?“, „Neue Ansicht“.
+- Mehr Abstand zwischen den Symbolen links, den Favoriten und dem Verlauf.
+
+**Fehlerbehebungen**
+- Legaldefinitionen: Die Vorschau zeigt den ganzen Satz. Bisher begann sie mitten im Satz, wenn darin etwa „§ 4 Abs. 3“ vorkam (zB „Deckungsregister“ in § 5 PfandBG).
+- Fehlt im amtlichen Text das Leerzeichen zwischen zwei Sätzen (zB § 1 Abs. 2 PfandBG), werden die Sätze jetzt trotzdem erkannt und nummeriert.
+- EStG und KStG: Die amtlichen Satzziffern werden übernommen. Bisher waren die Sätze doppelt oder verschoben nummeriert und Verweise wie „Satz 2“ zeigten auf den falschen Satz.
+
 ## 1.5.5 (24.12.2026)
 **Fehlerbehebungen**
 - Der Verlauf in der obersten Zeile zeigt jetzt auch das geöffnete Gesetz und Favoriten, genau wie auf der Startseite.
