@@ -772,7 +772,7 @@
     let m;
     while ((m = re.exec(text))) {
       const before = text.slice(begin, m.index);
-      const w = (before.match(/(\S+)$/) || [''])[1];
+      const w = (before.match(/(\S+)$/) || ['', ''])[1];
       const bare = w.replace(/^[(„"]/, '').toLowerCase();
       const nextWord = (text.slice(m.index + m[0].length).match(/^\S+/) || [''])[0];
       if (/^\d+$/.test(bare) && MONTHS.test(nextWord)) continue; // 25. Mai, 1. Januar
@@ -2691,7 +2691,7 @@ body.gx{overflow:hidden}
 .gx-head{position:relative;z-index:20;height:52px;background:var(--page);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:20px;padding:0 20px}
 .gx-head-l,.gx-head-r{display:flex;align-items:center;gap:10px;min-width:0}
 .gx-head-l,.gx-head-r{flex-shrink:0}.gx-head-r{margin-left:auto}
-.gx-hlaws{min-width:0;display:flex;gap:18px}
+.gx-hlaws{min-width:0;display:flex;gap:36px;margin-left:24px}
 .gx-hgroup{display:flex;align-items:center;gap:6px;min-width:0;flex-shrink:1}.gx-hgroup+.gx-hgroup{flex-shrink:50}
 .gx-hicon{display:flex}.gx-hi-star{color:var(--star)}.gx-hi-star svg{fill:currentColor}.gx-hi-clock{color:var(--clock)}.gx-hicon svg{width:14px;height:14px}
 .gx-hlist{display:flex;flex-wrap:wrap;gap:0 2px;height:26px;overflow:hidden;min-width:0}
