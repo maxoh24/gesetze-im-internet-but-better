@@ -744,6 +744,13 @@
       if (host) return lits([host], ref.dataset.ilit);
       return absEls.flatMap(e => pick([...e.querySelectorAll('dd[data-nr]')].filter(isLit), 'nr', ref.dataset.ilit));
     }
+    // "Satz 2" in einer Nummer mit eigener Satzzählung (EStG)
+    if (ref.dataset.isatz && !ref.dataset.iabs) {
+      let dd = ref.closest('dd');
+      while (dd && !dd.querySelector('.gx-isen')) dd = dd.parentElement.closest('dd');
+      const own = dd ? pick([...dd.querySelectorAll('.gx-isen')].filter(x => x.closest('dd') === dd), 'satz', ref.dataset.isatz) : [];
+      if (own.length) return own;
+    }
     if (ref.dataset.isatz) return absEls.flatMap(e => pick([...e.querySelectorAll('.gx-sen')], 'satz', ref.dataset.isatz)).flatMap(sen => {
       // Satz, der in eine Aufzählung mündet ("…, so ermäßigt sich 1. … 2. …"): die Aufzählung gehört dazu
       const out = [sen];
@@ -786,11 +793,22 @@
     return out.filter(s => s.trim());
   }
 
+  // Amtliche Satzziffern (EStG, KStG: <sup class="Rec">1</sup>) gehen der eigenen Zählung vor.
+  // recText ersetzt sie durch unsichtbare Marken, damit die Ziffer nicht am ersten Wort klebt ("1Knüpfen").
+  const REC = /\uE000(\d+)\uE001/;
+  function recText(node, mark) {
+    if (!node.querySelector('sup.Rec')) return node.textContent;
+    const c = node.cloneNode(true);
+    c.querySelectorAll('sup.Rec').forEach(x => x.replaceWith(mark ? '\uE000' + x.textContent.trim() + '\uE001' : ' '));
+    return c.textContent;
+  }
+
   function renderAbsatz(src, ctx) {
     ctx = ctx || CTX;
+    const official = !!src.querySelector('sup.Rec');
     const p = el('div', { class: 'gx-abs' });
     const complex = src.querySelector('dl, table, img, pre');
-    let text = nbsp(src.textContent.replace(/\s+/g, ' ').trim());
+    let text = nbsp(recText(src, true).replace(/\s+/g, ' ').trim());
     if (!complex) {
       // Textnachweise wie "(+++ § 575a Abs. 1: Zur Anwendung vgl. … +++)" dezent setzen
       if (/^\(\+\+\+/.test(text)) { p.classList.add('gx-tn'); p.append(linkify(text, ctx)); return p; }
@@ -800,10 +818,18 @@
       p.dataset.abs = num ? num.slice(1, -1) : '';
       const c2 = Object.assign({}, ctx, { abs: p.dataset.abs });
       if (num) p.append(el('span', { class: 'gx-num', text: num + ' ' }));
-      const sents = splitSentences(text);
+      const nums = [];
+      let sents;
+      if (official) {
+        const bits = text.split(REC); // [davor, Ziffer, Satz, Ziffer, Satz …]
+        sents = bits[0].trim() ? [bits[0].trim()] : [];
+        if (sents.length) nums.push('');
+        for (let i = 1; i < bits.length; i += 2) { nums.push(bits[i]); sents.push(bits[i + 1].trim()); }
+      } else sents = splitSentences(text);
       sents.forEach((s, i) => {
-        const sp = el('span', { class: 'gx-sen', 'data-satz': String(i + 1) });
-        if (sents.length > 1) sp.append(el('sup', { class: 'gx-s', text: String(i + 1) }));
+        const no = official ? nums[i] : String(i + 1);
+        const sp = el('span', { class: 'gx-sen', 'data-satz': no || '1' });
+        if (no && sents.length > 1) sp.append(el('sup', { class: 'gx-s', text: no }));
         sp.append(linkify(s, c2));
         p.append(sp);
         if (i < sents.length - 1) p.append(' ');
@@ -822,8 +848,25 @@
       const dd = dt.nextElementSibling;
       if (dd && dd.tagName === 'DD') dd.dataset.nr = dt.textContent.trim().replace(/[.)]$/, '');
     });
+    const recOf = new Map(); // Textknoten → amtliche Satzziffer
+    if (official) {
+      clone.querySelectorAll('sup.Rec').forEach(x => {
+        const no = x.textContent.trim();
+        if (x.parentNode === clone) {
+          const nx = x.nextSibling;
+          if (nx && nx.nodeType === 3) recOf.set(nx, no);
+          else { const t = document.createTextNode('\u200b'); x.after(t); recOf.set(t, no); }
+          x.remove();
+          return;
+        }
+        // Satzziffern innerhalb einer Nummer: eigene Zählung, "Satz 2" meint dort den Satz der Nummer
+        const sp = el('span', { class: 'gx-isen', 'data-satz': no }, el('sup', { class: 'gx-rec', text: no }));
+        for (let nx = x.nextSibling; nx && !(nx.nodeType === 1 && nx.matches('sup.Rec'));) { const k = nx.nextSibling; sp.append(nx); nx = k; }
+        x.replaceWith(sp);
+      });
+    }
     const runs = [...clone.childNodes].filter(n => n.nodeType === 3 && n.data.trim());
-    const parts = runs.map(n => splitSentences(nbsp(n.data.replace(/\s+/g, ' ').trim())));
+    const parts = runs.map(n => { const t = nbsp(n.data.replace(/\s+/g, ' ').trim()); return official ? [t] : splitSentences(t); });
     let total = 1;
     parts.forEach((ps, i) => { total += ps.length - 1; if (i > 0 && /^[A-ZÄÖÜ]/.test(ps[0] || '')) total++; });
     let counter = 0;
@@ -836,8 +879,13 @@
           const mm = t.match(/^\((\d+[a-z]?)\)\s*/);
           if (mm) { f.append(el('span', { class: 'gx-num', text: mm[0].trim() + ' ' })); t = t.slice(mm[0].length); }
         }
-        const starts = (i === 0 && j === 0) || j > 0 || /^[A-ZÄÖÜ]/.test(t);
+        if (official && !t) return; // nur die Absatzzahl, der Satz folgt mit eigener Ziffer
         const sp = el('span', { class: 'gx-sen' });
+        if (official) {
+          const no = recOf.get(n);
+          if (no) { counter = parseInt(no, 10); sp.append(el('sup', { class: 'gx-s', text: no })); }
+        }
+        const starts = !official && ((i === 0 && j === 0) || j > 0 || /^[A-ZÄÖÜ]/.test(t));
         if (starts && total > 1) sp.append(el('sup', { class: 'gx-s', text: String(++counter) }));
         else if (starts) counter++;
         sp.dataset.satz = String(Math.max(1, counter));
@@ -868,7 +916,7 @@
   function loadFullText(slug) {
     if (!ftMem.has(slug)) ftMem.set(slug, loadGA(slug).then(doc => !doc ? [] : gaNorms(doc).map(({ n, bez, file }) => {
       const tit = ((n.querySelector('.jnentitel') || {}).textContent || '').replace(/\s+/g, ' ').trim();
-      const text = sentGaps([...n.querySelectorAll('.jurAbsatz')].map(a => a.textContent).join(' ').replace(/\s+/g, ' ').trim());
+      const text = sentGaps([...n.querySelectorAll('.jurAbsatz')].map(a => recText(a)).join(' ').replace(/\s+/g, ' ').trim());
       if (!text || /^\(?(weggefallen|aufgehoben)\)?$/i.test(text)) return null;
       return { bez, file, tit, text, lc: (tit + ' ' + text).toLowerCase(), tl: tit.toLowerCase() };
     }).filter(Boolean)).catch(e => { ftMem.delete(slug); throw e; }));
@@ -1117,10 +1165,13 @@
         for (const b of [ja, ...ja.querySelectorAll('dd')]) {
           const c = b.cloneNode(true);
           c.querySelectorAll('dl').forEach(x => x.remove());
-          const t = sentGaps(c.textContent.replace(/\s+/g, ' ').trim());
+          // amtliche Satzziffern sind sichere Satzgrenzen: Marke → Leerzeichen, Stelle merken
+          const cuts = [];
+          const t = sentGaps(recText(c, true).replace(/\s+/g, ' ').trim()).split(/\s*\uE000\d+\uE001/).reduce((a, x) => { const l = a + (a ? ' ' : ''); if (a) cuts.push(l.length); return l + x.trim(); }, '');
           // Satzgrenzen wie in der Normansicht, damit "§ 4 Abs. 3" nicht als Satzende gilt
           const bounds = [];
-          for (let at = 0, ss = splitSentences(t), i = 0; i < ss.length; i++) { const a = t.indexOf(ss[i], at); at = a + ss[i].length; bounds.push([a, at]); }
+          if (cuts.length) [0, ...cuts].forEach((a, i, all) => bounds.push([a, i + 1 < all.length ? all[i + 1] - 1 : t.length]));
+          else for (let at = 0, ss = splitSentences(t), i = 0; i < ss.length; i++) { const a = t.indexOf(ss[i], at); at = a + ss[i].length; bounds.push([a, at]); }
           for (const mm of t.matchAll(/\(([^()]{2,80})\)/g)) {
             if (!t.slice(0, mm.index).replace(/^\(\d+[a-z]?\)\s*/, '').trim()) continue; // Zwischenüberschrift einer Nummer
             const inner = mm[1].trim();
@@ -1131,7 +1182,12 @@
             const ps = t.lastIndexOf('; ', mm.index);
             const s0 = Math.max(b0, ps < 0 ? 0 : ps + 2);
             let sent = t.slice(s0, s1).replace(/^\(\d+[a-z]?\)\s*/, '');
-            if (sent.length > 420) sent = sent.slice(0, 420) + ' …';
+            if (sent.length > 420) { // langer Satz: der Ausschnitt muss den Begriff enthalten
+              const at = Math.max(0, sent.indexOf(mm[0])), end = at + mm[0].length;
+              const a = end <= 420 ? 0 : sent.indexOf(' ', end - 380) + 1;
+              const rest = sent.slice(a, a + 420);
+              sent = (a ? '… ' : '') + (a + 420 < sent.length ? rest.replace(/\s+\S*$/, '') + ' …' : rest);
+            }
             for (const p of parts) {
               const x = p.trim();
               if (seen.has(x) || !defOk(x, slug)) continue;
@@ -2862,7 +2918,7 @@ dd.gx-flash,div.gx-flash{box-shadow:0 0 0 6px var(--hlt)}
 .gx-toast.gx-on{opacity:1;transform:translate(-50%,0)}
 .gx-hl{background:var(--hlt);box-shadow:0 0 0 2px var(--hlt);border-radius:3px;transition:background .12s}
 div.gx-hl,dd.gx-hl{box-shadow:0 0 0 6px var(--hlt)}
-.gx-s{font-size:.7em;line-height:0;vertical-align:baseline;position:relative;top:-.45em;color:var(--faint);margin:0 1px}
+.gx-s,.gx-rec{font-size:.7em;line-height:0;vertical-align:baseline;position:relative;top:-.45em;color:var(--faint);margin:0 1px}
 .gx-complex dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:8px 0}
 .gx-complex dt{color:var(--faint)}.gx-complex dd{margin:0}
 .gx-complex .jurAbsatz{margin:0}
