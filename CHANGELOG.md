@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.5.7 (26.12.2026)
+- Nach dem Klick auf einen internen Verweis bleibt die Stelle doppelt so lange hervorgehoben.
+
 ## 1.5.6 (26.12.2026)
 - Der Nachtmodus sitzt wieder rechts. Die Reihenfolge dort ist jetzt: Nachtmodus, Optionen, „?“, „Neue Ansicht“.
 - Mehr Abstand zwischen den Symbolen links, den Favoriten und dem Verlauf.

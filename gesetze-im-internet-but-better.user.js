@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.6
+// @version      1.5.7
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.7', neu: [] },
     { v: '1.5.6', neu: [] },
     { v: '1.5.5', neu: [] },
     { v: '1.5.4', neu: [] },
@@ -2147,7 +2148,13 @@
       hl = [];
     });
     // Klick: zur gemeinten Stelle springen; dort bleibt ein Knopf, der zum Verweis zurückführt
-    const flash = els => { els.forEach(x => { x.classList.remove('gx-flash'); void x.offsetWidth; x.classList.add('gx-flash'); }); setTimeout(() => els.forEach(x => x.classList.remove('gx-flash')), 1600); };
+    let flashT = null, flashed = [];
+    const flash = els => {
+      clearTimeout(flashT); flashed.forEach(x => x.classList.remove('gx-flash')); // ein neuer Sprung löst den alten ab
+      flashed = els;
+      els.forEach(x => { void x.offsetWidth; x.classList.add('gx-flash'); });
+      flashT = setTimeout(() => els.forEach(x => x.classList.remove('gx-flash')), 3200);
+    };
     document.body.addEventListener('click', e => {
       const r = e.target.closest && e.target.closest('.gx-iref');
       if (!r) return;
