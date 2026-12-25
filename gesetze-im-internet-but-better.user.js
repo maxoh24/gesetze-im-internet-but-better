@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.5
+// @version      1.5.6
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.6', neu: [] },
     { v: '1.5.5', neu: [] },
     { v: '1.5.4', neu: [] },
     { v: '1.5.3', neu: [] },
@@ -755,8 +756,13 @@
 
 
 
+  // Im amtlichen Text fehlt vereinzelt das Leerzeichen zwischen zwei Sätzen ("verlangen kann.Für Forderungen", § 1 Abs. 2 PfandBG).
+  // Eng gefasst, damit "e.V.", "z.B." oder "NRW.Bank" unberührt bleiben.
+  const SENT_GAP = /([a-zäöüß]{3}\)?[.!?])(?=[A-ZÄÖÜ][a-zäöüß]{2})/g;
+  function sentGaps(t) { return t.replace(SENT_GAP, '$1 '); }
+
   // § und Nummer nie trennen
-  function nbsp(t) { return t.replace(/(§§?|Art\.|Artikeln|Artikels|Artikel)\s+(?=\d)/g, '$1\u00a0'); }
+  function nbsp(t) { return sentGaps(t).replace(/(§§?|Art\.|Artikeln|Artikels|Artikel)\s+(?=\d)/g, '$1\u00a0'); }
 
   // ---------- Sätze trennen ----------
   function splitSentences(text) {
@@ -849,6 +855,7 @@
       if (n.parentElement.closest('a, .gx-s, .gx-num, .gx-sen')) continue;
       if (n.parentElement === clone) continue; // schon verarbeitet
       if (/§|Art|Abs|Satz|Sätz|Numm|Nr\.|Buchst|Abschnitt|Titel|Buch|Teil|Kapitel/.test(n.data)) n.replaceWith(linkify(nbsp(n.data), c2));
+      else { const g = sentGaps(n.data); if (g !== n.data) n.data = g; }
     }
     clone.className = 'gx-abs gx-complex';
     return clone;
@@ -861,7 +868,7 @@
   function loadFullText(slug) {
     if (!ftMem.has(slug)) ftMem.set(slug, loadGA(slug).then(doc => !doc ? [] : gaNorms(doc).map(({ n, bez, file }) => {
       const tit = ((n.querySelector('.jnentitel') || {}).textContent || '').replace(/\s+/g, ' ').trim();
-      const text = [...n.querySelectorAll('.jurAbsatz')].map(a => a.textContent).join(' ').replace(/\s+/g, ' ').trim();
+      const text = sentGaps([...n.querySelectorAll('.jurAbsatz')].map(a => a.textContent).join(' ').replace(/\s+/g, ' ').trim());
       if (!text || /^\(?(weggefallen|aufgehoben)\)?$/i.test(text)) return null;
       return { bez, file, tit, text, lc: (tit + ' ' + text).toLowerCase(), tl: tit.toLowerCase() };
     }).filter(Boolean)).catch(e => { ftMem.delete(slug); throw e; }));
@@ -1023,7 +1030,7 @@
     return defMem.get(slug);
   }
   async function loadDefsRaw(slug) {
-    const key = 'gx-defs4:' + slug;
+    const key = 'gx-defs5:' + slug;
     try {
       const c = JSON.parse(localStorage.getItem(key) || 'null');
       if (c && Date.now() - c.t < 7 * 864e5) return c.d;
@@ -1110,17 +1117,19 @@
         for (const b of [ja, ...ja.querySelectorAll('dd')]) {
           const c = b.cloneNode(true);
           c.querySelectorAll('dl').forEach(x => x.remove());
-          const t = c.textContent.replace(/\s+/g, ' ').trim();
+          const t = sentGaps(c.textContent.replace(/\s+/g, ' ').trim());
+          // Satzgrenzen wie in der Normansicht, damit "§ 4 Abs. 3" nicht als Satzende gilt
+          const bounds = [];
+          for (let at = 0, ss = splitSentences(t), i = 0; i < ss.length; i++) { const a = t.indexOf(ss[i], at); at = a + ss[i].length; bounds.push([a, at]); }
           for (const mm of t.matchAll(/\(([^()]{2,80})\)/g)) {
             if (!t.slice(0, mm.index).replace(/^\(\d+[a-z]?\)\s*/, '').trim()) continue; // Zwischenüberschrift einer Nummer
             const inner = mm[1].trim();
             if (/\d|§|Art\.|Abs\.|BGBl|z\.\s?B\.|vgl\.|siehe|usw|weggefallen|aufgehoben|\/|Satz|Nummer|Absatz/.test(inner)) continue;
             const parts = inner.split(/,\s*|\s+oder\s+/);
             if (parts.some(p => /-$/.test(p.trim()))) continue; // "Finanz-, Investitions- und Personalplanung"
-            const pd = t.lastIndexOf('. ', mm.index), ps = t.lastIndexOf('; ', mm.index);
-            const s0 = Math.max(pd < 0 ? 0 : pd + 2, ps < 0 ? 0 : ps + 2);
-            let s1 = t.indexOf('. ', mm.index + mm[0].length);
-            s1 = s1 < 0 ? t.length : s1 + 1;
+            const [b0, s1] = bounds.find(b => mm.index < b[1]) || [0, t.length];
+            const ps = t.lastIndexOf('; ', mm.index);
+            const s0 = Math.max(b0, ps < 0 ? 0 : ps + 2);
             let sent = t.slice(s0, s1).replace(/^\(\d+[a-z]?\)\s*/, '');
             if (sent.length > 420) sent = sent.slice(0, 420) + ' …';
             for (const p of parts) {
@@ -2053,9 +2062,9 @@
     const { themeBtn, syncTheme } = themeButton();
     const optWrap = optionsButton(() => [viewA, viewB].forEach(v => { if (v && v.url) v.load(v.url, null, true); }));
     const header = el('header', { class: 'gx-head' },
-      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', 'data-tip': 'Startseite', 'aria-label': 'Startseite' }, icon('home')), splitBtn, themeBtn),
+      el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', 'data-tip': 'Startseite', 'aria-label': 'Startseite' }, icon('home')), splitBtn),
       lawBar = el('nav', { class: 'gx-hlaws', 'aria-label': 'Gesetze' }),
-      el('div', { class: 'gx-head-r' }, viewSwitch(true), optWrap, tourButton('norm')));
+      el('div', { class: 'gx-head-r' }, themeBtn, optWrap, tourButton('norm'), viewSwitch(true)));
 
     document.body.replaceChildren(header, el('div', { class: 'gx-views' }, viewA.root));
     document.body.className = 'gx' + (store('gx-cite') === '1' ? ' gx-cite' : '');
@@ -2493,7 +2502,7 @@
     const ext = (href, text) => el('a', { href, text, target: '_blank', rel: 'noopener' });
     const repo = CHANGELOG_URL.split('/blob/')[0];
     document.body.replaceChildren(
-      el('header', { class: 'gx-head' }, el('div', { class: 'gx-head-l' }, themeBtn), el('div', { class: 'gx-head-r' }, viewSwitch(true), optionsButton(() => {}), tourButton('home'))),
+      el('header', { class: 'gx-head' }, el('div', { class: 'gx-head-l' }), el('div', { class: 'gx-head-r' }, themeBtn, optionsButton(() => {}), tourButton('home'), viewSwitch(true))),
       el('main', { class: 'gx-home' }, el('div', { class: 'gx-hin' },
         el('h1', {}, 'Gesetze im Internet ', el('span', { text: '(but better)' })), form,
         el('section', { class: 'gx-hrows', 'aria-label': 'Eigene Gesetze' }, row('Favoriten', favs), row('Verlauf', recent)),
