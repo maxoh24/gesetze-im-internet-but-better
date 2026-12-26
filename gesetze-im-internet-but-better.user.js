@@ -349,6 +349,7 @@
     const w = title.split(' ');
     const vars = x => !/^[A-ZÄÖÜ]/.test(x) ? [x] : [...new Set([x, x + 'es', x + 's', x.replace(/(?:es|er|e)$/, 'en')])];
     const out = new Set();
+    if (/-$/.test(w[0]) && w[1] === 'und') { vars(w[w.length - 1]).forEach(x => out.add([...w.slice(0, -1), x].join(' '))); return out; } // "Teilzeit- und Befristungsgesetzes"
     for (const a of vars(w[0])) {
       if (w.length < 2) { out.add(a); continue; }
       for (const b of vars(w[1])) out.add([a, b, ...w.slice(2)].join(' '));
