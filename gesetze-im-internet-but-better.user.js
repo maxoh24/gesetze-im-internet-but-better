@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.9
+// @version      1.5.10
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.10', neu: [] },
     { v: '1.5.9', neu: [] },
     { v: '1.5.8', neu: [] },
     { v: '1.5.7', neu: [] },
@@ -153,7 +154,7 @@
     [/^Verwaltungsgerichtsordnung/, 'vwgo'], [/^Verwaltungsverfahrensgesetz/, 'vwvfg'],
     [/^Aktiengesetz/, 'aktg'], [/^Abgabenordnung/, 'ao_1977'], [/^Sozialgerichtsgesetz/, 'sgg'],
     [/^Finanzgerichtsordnung/, 'fgo'], [/^Lebenspartnerschaftsgesetz/, 'lpartg'], [/^Steuerberatungsgesetz/, 'stberg'],
-    [/^Handelsregisterverordnung/, 'hrv'], [/^Grundbuchordnung/, 'gbo'], [/^Zwangsversteigerungsgesetz/, 'zvg'],
+    [/^Handelsregisterverordnung/, 'hdlregvfg'], [/^Grundbuchordnung/, 'gbo'], [/^Zwangsversteigerungsgesetz/, 'zvg'],
     [/^Gesetz(?:es)? über die Zwangsversteigerung und die Zwangsverwaltung/, 'zvg'],
     [/^Gesetz(?:es)? über das Verfahren in Familiensachen/, 'famfg'],
     [/^Rechtsanwaltsvergütungsgesetz/, 'rvg'], [/^Gerichtskostengesetz/, 'gkg_2004'], [/^Arbeitsgerichtsgesetz/, 'arbgg'],
@@ -164,8 +165,9 @@
   ];
   const MONTHS = /^(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)/;
   const ABBR = new Set(['abs', 'nr', 's', 'art', 'buchst', 'bzw', 'vgl', 'z', 'b', 'i', 'v', 'm', 'u', 'ggf', 'd', 'h', 'a', 'f', 'ff', 'gem', 'hs', 'lit', 'anh', 'ziff', 'satz', 'nrn', 'abschn', 'kap', 'ca', 'etc', 'evtl', 'sog', 'inkl',
-    'abl', 'bgbl', 'rgbl', 'gbl', 'co', 'bzgl', 'zzgl', 'einschl', 'ausschl', 'usw', 'bspw', 'vs', 'dr', 'prof', 'mio', 'mrd', 'tsd', 'rn', 'rdnr', 'tz', 'anm', 'aufl']);
+    'abl', 'abi', 'bgbl', 'rgbl', 'gbl', 'co', 'bzgl', 'zzgl', 'einschl', 'ausschl', 'usw', 'bspw', 'vs', 'dr', 'prof', 'mio', 'mrd', 'tsd', 'rn', 'rdnr', 'tz', 'anm', 'aufl']);
   // Ordnungszahl nach Artikel/Präposition: "des 65. Lebensjahres", "zum 50. Arbeitstag"
+  const ORD_NOUN = /^(?:Lebensjahr|Lebensmonat|Lebenswoche|Kalendermonat|Kalendertag|Kalenderwoche|Schwangerschaftswoche|Geburtstag|Arbeitstag|Werktag|Tage?s?\b|Monate?s?\b|Jahre?s?\b|Wochen?\b|Wahlperiode|Schuljahr)/;
   const ORD_BEFORE = /(?:^|\s)(?:des|dem|den|das|der|die|zum|zur|am|vom|im|beim)\s+$/i;
 
   const pathParts = location.pathname.split('/').filter(Boolean);
@@ -233,6 +235,9 @@
   // Manche Artikel (z. B. Art. 246a EGBGB) haben keine eigene Seite, nur ihre Paragraphen
   const resolved = new Map();
   const head = u => fetch(u, { method: 'HEAD' }).then(r => r.ok).catch(() => false);
+  const heads = new Map();
+  // true nur, wenn der Server die Seite ausdrücklich nicht kennt (Netzfehler zählen nicht)
+  const known404 = u => { if (!heads.has(u)) heads.set(u, fetch(u, { method: 'HEAD' }).then(r => r.status === 404).catch(() => false)); return heads.get(u); };
   function resolveUrl(url) {
     const m = url.match(/^\/([^/]+)\/art_([^_/]+)\.html$/);
     if (!m) return Promise.resolve(url);
@@ -297,12 +302,13 @@
     const slugs = new Set(list.map(x => x[1]));
     const count = new Map();
     // Das Verzeichnis führt nur Langtitel ("Gesetz über die Beaufsichtigung von Zahlungsdiensten"); gängige Kurztitel ergänzen
-    const names = list.map(x => [x[0], x[1]]).concat(Object.entries(KURZ));
+    const names = list.map(x => [x[0], x[1]]).concat(Object.entries(KURZ), KURZ2.split(';').map(x => { const i = x.lastIndexOf(' '); return [x.slice(0, i), x.slice(i + 1)]; }));
     names.forEach(([c, sl]) => { if (!count.has(c)) count.set(c, new Set()); count.get(c).add(sl); });
     const GENERIC = /^(?:Verordnung|Gesetz|Bekanntmachung|Anordnung|Erlass|Satzung|Vereinbarung|Abkommen|Vertrag|Richtlinie|Beschluss|Übereinkommen|Protokoll|Verwaltungsvorschrift|Allgemeine Verwaltungsvorschrift|Geschäftsordnung|Ordnung|Statut)$/i;
     const forms = new Map();
+    const fix = new Map(names.slice(list.length)); // von Hand zugeordnete Kurztitel gehen vor (es gibt zwei Umwandlungssteuergesetze)
     for (const [c, sl] of names) {
-      if (count.get(c).size > 1 || c.length < 6 || GENERIC.test(c)) continue; // mehrdeutige oder allgemeine Titel überspringen
+      if ((count.get(c).size > 1 && fix.get(c) !== sl) || c.length < 6 || GENERIC.test(c)) continue; // mehrdeutige oder allgemeine Titel überspringen
       for (const f of inflect(c)) {
         const k = f.slice(0, 4);
         if (!forms.has(k)) forms.set(k, []);
@@ -340,11 +346,16 @@
     Mutterschutzgesetz: 'muschg_2018', Arbeitszeitgesetz: 'arbzg', Baugesetzbuch: 'bbaug', Umsatzsteuergesetz: 'ustg_1980',
     Körperschaftsteuergesetz: 'kstg_1977', Gewerbesteuergesetz: 'gewstg', Erbbaurechtsgesetz: 'erbbauv', Heizkostenverordnung: 'heizkostenv'
   };
+  // häufig zitierte Kurztitel, abgeglichen mit den Titelseiten der Website
+  const KURZ2 = 'Umwandlungssteuergesetz umwstg_2006;Kraftfahrzeugsteuergesetz kraftstg;Bundesrechtsanwaltsordnung brao;Bundesnotarordnung bnoto;Waffengesetz waffg_2002;Tierschutzgesetz tierschg;Bewertungsgesetz bewg;Bundesbeamtengesetz bbg_2009;Grunderwerbsteuergesetz grestg_1983;Bundesbesoldungsgesetz bbesg;Investmentsteuergesetz invstg_2018;Grundsteuergesetz grstg_1973;Bundeskindergeldgesetz bkgg_1996;Wohngeldgesetz wogg;Luftverkehrsgesetz luftvg;Umwelthaftungsgesetz umwelthg;Gaststättengesetz gastg;Haftpflichtgesetz haftpflg;Personenbeförderungsgesetz pbefg;Güterkraftverkehrsgesetz g_kg_1998;Verwaltungszustellungsgesetz vwzg_2005;Raumordnungsgesetz rog_2008;Bundeswahlgesetz bwahlg;Bundesfernstraßengesetz fstrg;Umweltinformationsgesetz uig_2005;Völkerstrafgesetzbuch vstgb;Pfandbriefgesetz pfandbg;Kapitalanlagegesetzbuch kagb;Weingesetz weing_1994;Börsengesetz b_rsg_2007;Düngegesetz d_ngg;Aufenthaltsverordnung aufenthv;Asylbewerberleistungsgesetz asylblg;Störfall-Verordnung bimschv_12_2000;Wirtschaftsprüferordnung wipro;Passgesetz pa_g_1986;Wahlprüfungsgesetz wahlprg;Versicherungsaufsichtsgesetz vag_2016;Krankenhausfinanzierungsgesetz khg;Wertpapierinstitutsgesetz wpig;Geldwäschegesetz gwg_2017;Erneuerbare-Energien-Gesetz eeg_2014;Arzneimittelgesetz amg_1976;Krankenhausentgeltgesetz khentgg;Versorgungsausgleichsgesetz versausglg;Bundesnaturschutzgesetz bnatschg_2009;BSI-Gesetz bsig_2025;Infektionsschutzgesetz ifsg;Schwarzarbeitsbekämpfungsgesetz schwarzarbg_2004;Personalausweisgesetz pauswg;Betriebsrentengesetz betravg;Transplantationsgesetz tpg;GAP-Direktzahlungen-Verordnung gapdzv;GAP-Direktzahlungen-Gesetz gapdzg;Bundeszentralregistergesetz bzrg;Beamtenversorgungsgesetz beamtvg;Energiewirtschaftsgesetz enwg_2005;Strafvollzugsgesetz stvollzg;Genossenschaftsgesetz geng;Windenergie-auf-See-Gesetz windseeg;Bundesausbildungsförderungsgesetz baf_g;Außensteuergesetz astg;Messstellenbetriebsgesetz messbg;Arbeitnehmer-Entsendegesetz aentg_2009;Pflegeberufegesetz pflbg;Risikostruktur-Ausgleichsverordnung rsav;Parteiengesetz partg;Fahrzeug-Zulassungsverordnung fzv_2023;Bundespflegesatzverordnung bpflv_1994;KRITIS-Dachgesetz kritisdachg;Vermögensanlagengesetz vermanlg;Handwerksordnung hwo;Pflegezeitgesetz pflegezg;Wasserhaushaltsgesetz whg_2009;Transfusionsgesetz tfg;Unterlassungsklagengesetz uklag;Baunutzungsverordnung baunvo;Spruchverfahrensgesetz spruchg;Onlinezugangsgesetz ozg;Verbraucherstreitbeilegungsgesetz vsbg;Altersvorsorgeverträge-Zertifizierungsgesetz altzertg;Windenergieflächenbedarfsgesetz windbg;Bundesgebührengesetz bgebg;Finanzdienstleistungsaufsichtsgesetz findag;Gewaltschutzgesetz gewschg;Kapitalanleger-Musterverfahrensgesetz kapmug_2024;Partnerschaftsgesellschaftsgesetz partgg;Arbeitnehmerüberlassungsgesetz a_g;Soldatenentschädigungsgesetz seg;Bundesverfassungsschutzgesetz bverfschg;Depotgesetz wpapg;Adoptionsvermittlungsgesetz advermig_1976;EU-Amtshilfegesetz euahig;Bundesvertriebenengesetz bvfg;Psychotherapeutengesetz psychthg_2020;Kohleverstromungsbeendigungsgesetz kvbg;Patentkostengesetz patkostg;Bundeskriminalamtgesetz bkag_2018;Bundesstatistikgesetz bstatg_1987;Rechtsdienstleistungsgesetz rdg;Arbeitsschutzgesetz arbschg;Mindestlohngesetz milog;Binnenschifffahrtsgesetz binschprg;Schwangerschaftskonfliktgesetz beratungsg;Telekommunikation-Digitale-Dienste-Datenschutz-Gesetz ttdsg;Finanzkonglomerate-Aufsichtsgesetz fkag;Künstlersozialversicherungsgesetz ksvg;AZR-Gesetz azrg;Bundesbedarfsplangesetz bbplg;Sachenrechtsbereinigungsgesetz sachenrberg;BND-Gesetz bndg;Untersuchungsausschussgesetz puag;Verpflichtungsgesetz verpflg;Vereinsgesetz vereinsg;Umwelt-Rechtsbehelfsgesetz umwrg;Energiefinanzierungsgesetz enfg;Auslandsunterhaltsgesetz aug_2011;Fahrlehrergesetz fahrlg_2018;Energiesicherungsgesetz ensig_1975;Bundesministergesetz bming;Berlinförderungsgesetz berlinfg;SE-Ausführungsgesetz seag;Finanzverwaltungsgesetz fvg_1971;Identifikationsnummerngesetz idnrg;Familienpflegezeitgesetz fpfzg;Verwertungsgesellschaftengesetz vgg;Kraft-Wärme-Kopplungsgesetz kwkg_2016;Stromnetzentgeltverordnung stromnev;Energieleitungsausbaugesetz enlag;Anti-Doping-Gesetz antidopg;Konsumcannabisgesetz kcang;Medizinal-Cannabisgesetz medcang;Implantateregistergesetz iregg;Bundesfreiwilligendienstgesetz bfdg;Pflichtversicherungsgesetz pflvg;Integrationskursverordnung intv;Vermögensgesetz vermg;Sprengstoffgesetz sprengg_1976;Soldatengesetz sg;Sicherheitsüberprüfungsgesetz s_g;Atomgesetz atg;Treibhausgas-Emissionshandelsgesetz tehg_2025;Soldatenversorgungsgesetz svg_2025;Stabilisierungsfondsgesetz fmstfg;EU-Verbraucherschutzdurchführungsgesetz vschdg;Netzreserveverordnung reskv;Adoptionswirkungsgesetz adwirkg;Publizitätsgesetz publg;Jugendfreiwilligendienstegesetz jfdg;Umweltauditgesetz uag;Kryptomärkteaufsichtsgesetz kmag;Abgeordnetengesetz abgg;Anreizregulierungsverordnung aregv;Beratungshilfegesetz berathig;Designgesetz geschmmg_2004;Bundesentschädigungsgesetz beg;Behindertengleichstellungsgesetz bgg;Zollfahndungsdienstgesetz zfdg_2021;Apothekengesetz apog;Hinweisgeberschutzgesetz hinschg;Waffenregistergesetz waffrg;Bundesarchivgesetz barchg_2017;Vermögenszuordnungsgesetz vzog;Wertpapierprospektgesetz wppg;MAD-Gesetz madg_2026;Kulturgutschutzgesetz kgsg;Montan-Mitbestimmungsgesetz montanmitbestg;Kreditzweitmarktgesetz krzwmg;Mitbestimmungsgesetz mitbestg;Biostoffverordnung biostoffv_2013;Drittelbeteiligungsgesetz drittelbg;Beamtenrechtsrahmengesetz brrg;Erbschaftsteuergesetz erbstg_1974;Elektromobilitätsgesetz emog;Seeaufgabengesetz bseeschg;Strahlenschutzgesetz strlschg;Strahlenschutzverordnung strlschv_2018;Vergabeverordnung vgv_2016;Arzneimittelverschreibungsverordnung amvv;Jugendarbeitsschutzgesetz jarbschg;Beschussgesetz beschg;Gasnetzentgeltverordnung gasnev;Marktorganisationsgesetz mog;Verbraucherrechtedurchsetzungsgesetz vdug;Unterhaltsvorschussgesetz uhvorschg;Beamtenstatusgesetz beamtstg;Sprecherausschussgesetz spraug;Kreditinstituts-Rechnungslegungsverordnung rechkredv;Anfechtungsgesetz anfg_1999;Wettbewerbsregistergesetz wregg;Arbeitsplatzschutzgesetz arbplschg;Unterhaltssicherungsgesetz usg_2020;Bundeslaufbahnverordnung blv_2026;Apothekenbetriebsordnung apobetro_1987;Betriebssicherheitsverordnung betrsichv_2015;Justizvergütungs- und -entschädigungsgesetz jveg;Steuerberatervergütungsverordnung stbgebv;Sozialversicherungsentgeltverordnung svev;Nachweisgesetz nachwg;Bundeselterngeld- und Elternzeitgesetz beeg;Geschäftsgeheimnisgesetz geschgehg;Informationsfreiheitsgesetz ifg;Verwaltungsvollstreckungsgesetz vwvg;Verwaltungs-Vollstreckungsgesetz vwvg;Versammlungsgesetz versammlg;Artikel 10-Gesetz g10_2001;Wirtschaftsstrafgesetz wistrg_1954;Lieferkettensorgfaltspflichtengesetz lksg;Unternehmensstabilisierungs- und -restrukturierungsgesetz starug;Sanierungs- und Abwicklungsgesetz sag;Bundesbankgesetz bbankg;Freizügigkeitsgesetz/EU freiz_gg_eu_2004;Beschäftigungsverordnung beschv_2013';
+  // Durchführungsverordnungen: "des Gesetzes" meint das Gesetz, zu dem sie gehören
+  const DV = { estdv_1955: 'estg', lstdv: 'estg', ustdv_1980: 'ustg_1980', kstdv_1977: 'kstg_1977', gewstdv_1955: 'gewstg', erbstdv_1998: 'erbstg_1974' };
   // Genitiv/Dativ der ersten beiden Wörter: "Allgemeines Gleichbehandlungsgesetz" → "Allgemeinen Gleichbehandlungsgesetzes"
   function inflect(title) {
     const w = title.split(' ');
-    const vars = x => !/^[A-ZÄÖÜ]/.test(x) ? [x] : [...new Set([x, x + 'es', x + 's', x.replace(/(?:es|er|e)$/, 'en')])];
+    const vars = x => !/^-?[A-ZÄÖÜ]|^-/.test(x) ? [x] : [...new Set([x, x + 'es', x + 's', x.replace(/(?:es|er|e)$/, 'en')])];
     const out = new Set();
+    if (/-$/.test(w[0]) && w[1] === 'und') { vars(w[w.length - 1]).forEach(x => out.add([...w.slice(0, -1), x].join(' '))); return out; } // "Teilzeit- und Befristungsgesetzes"
     for (const a of vars(w[0])) {
       if (w.length < 2) { out.add(a); continue; }
       for (const b of vars(w[1])) out.add([a, b, ...w.slice(2)].join(' '));
@@ -386,17 +397,28 @@
     return best;
   }
   // Sozialgesetzbücher: "SGB V", "SGB 5", "des Fünften Buches Sozialgesetzbuch", "Sozialgesetzbuch Fünftes Buch"
-  function sgbSlug(rest) {
+  // own = Verweis steht selbst in einem Sozialgesetzbuch: dort heißt es nur "des Fünften Buches"
+  function sgbSlug(rest, own) {
     let m = rest.match(/^(?:des\s+)?SGB\s+([IVX]+|\d+)\b/);
     let n = m && (/^\d/.test(m[1]) ? m[1] : romNum(m[1]));
     if (!n && (m = rest.match(/^(?:des\s+)?(\S+)\s+Buch(?:es|s)?\s+(?:des\s+)?Sozialgesetzbuch/))) n = ordNum(m[1]);
     if (!n && (m = rest.match(/^(?:des\s+)?Sozialgesetzbuch(?:es|s)?\s+(?:\(SGB\)\s+)?(\S+)\s+Buch/))) n = ordNum(m[1]);
+    if (!n && own && (m = rest.match(/^(?:des\s+)?(\S+)\s+Buch(?:es|s)?(?![A-Za-zäöüß-])/))) n = ordNum(m[1]);
     if (!n) return null;
-    if (n === '10') return 'sgb_10_kap1_2';
+    if (n === '10') return 'sgb_10';
     return abbrSlug('SGB_' + n) || ('sgb_' + n);
   }
 
   // ---------- Verweise erkennen ----------
+  const TAIL = /^,?\s+(?:(?:jeweils|auch)\s+)*(?:in Verbindung mit|i\.\s?V\.\s?m\.|mit Ausnahme(?:\s+(?:von|des|der))?)\s+(?:(?:dem|den|des|der)\s+)?/;
+  // Folgt auf "Absatz 1" ein fremder Bezug ("der Verordnung", "des § 5", "der Anlage 2")? "im Fall des Absatzes 1 der Vorstand" ist keiner
+  const ALIEN = /(?:gesetz|ordnung|buch|richtlinie|vertrag|übereinkommen|abkommen|satzung|bekanntmachung|regelung|verzeichnis|protokoll|charta|anlage|anhang|tabelle|bemerkung|anmerkung|beschluss|konvention|plan|liste|artikel|abschnitt|kapitel|titel|teil|fassung|statut|verfassung|entscheidung|übersicht|absatz|absätze|satz|sätze|nummer|erlass|leitlinie|norm|standard|muster|delegierten|europäischen|präambel)(?:e?s|en?|er|n)?$/i;
+  function foreignAfter(rest) {
+    const m = rest.match(/^\s+(?:des|der|dieser Verordnung)\s+(§|Art|(?:[A-ZÄÖÜ][^\s,.;:()]*\s*)+)/);
+    if (!m) return /^\s+dieser Verordnung\b/.test(rest);
+    if (/^(?:§|Art)/.test(m[1])) return true;
+    return m[1].trim().split(/\s+/).some(w => LAWS[w] || ALIEN.test(w) || /^[A-ZÄÖÜ][A-Za-zäöü]*[A-Z]/.test(w));
+  }
   // Liefert ein Fragment, in dem Normzitate (§ 275 Abs. 1 bis 3, §§ 346 bis 348) verlinkt sind.
   function linkify(text, ctx) {
     ctx = ctx || CTX;
@@ -411,14 +433,14 @@
       const items = [];
       let state = 'norm', lastNorm = null, absJust = false, prev = null, lastDigit = 0;
       // Zusätze zur Norm: Absatz, Satz, Nummer, Buchstabe(n), „zweiter Halbsatz“, „erste Alternative“, „ff.“ …
-      const tok = /^(\s*)(\d\.(?=\s+(?:Halbs|Teils))|\d+[a-z]?\b|ff?\.|Abs\.|Absatz(?:es)?\b|Absätzen?\b|Unterabsatz\b|Unterabs\.|Satz(?:es)?\b|Sätzen?\b|S\.|Nrn?\.|Nummern?\b|(?:Doppelb|B)uchst(?:aben?\b|\.)|(?:erste|zweite|dritte|vierte|letzte)[rnsm]?(?=\s+(?:(?:(?:und|oder)\s+\S+\s+)?(?:Halbs|Teils)|Alternative|Alt\.|Variante|Var\.|Unterabs|Fall\b))|(?:Halb|Teil)satz(?:es)?\b|Halbs\.|Hs\.|Alternativen?\b|Alt\.|Varianten?\b|Var\.|Fall\b|bis\b|und\b|oder\b|sowie\b|,)/;
+      const tok = /^(\s*)(\d\.(?=\s+(?:Halbs|Teils))|\d+(?!ff\b)[a-z]{0,2}\b|ff?\.|Abs\.|Absatz(?:es)?\b|Absätzen?\b|Unterabsatz\b|Unterabs\.|Satz(?:es)?\b|Sätzen?\b|S\.|Nrn?\.|Nummern?\b|(?:Doppelb|B)uchst(?:aben?\b|\.)|(?:erste|zweite|dritte|vierte|letzte)[rnsm]?(?=\s+(?:(?:(?:und|oder)\s+\S+\s+)?(?:Halbs|Teils)|Alternative|Alt\.|Variante|Var\.|Unterabs|Fall\b))|(?:Halb|Teil)satz(?:es)?\b|Halbs\.|Hs\.|Alternativen?\b|Alt\.|Varianten?\b|Var\.|Fall\b|bis\b|und\b|oder\b|sowie\b|,)/;
       const letter = /^(\s*)([a-z]|([a-z])\3)\b(?!\.\s?[a-zA-Z]\.)/;
       const isConn = w => /^(bis|und|oder|sowie|,)$/.test(w);
       let t;
       while ((t = (state === 'let' && letter.exec(text.slice(pos))) || tok.exec(text.slice(pos)))) {
         const word = t[2];
         const wStart = pos + t[1].length;
-        const conn = isConn(word), digit = /^\d+[a-z]?$/.test(word);
+        const conn = isConn(word), digit = /^\d+[a-z]{0,2}$/.test(word);
         if (/^ff?\.$/.test(word) && !(state === 'norm' && /^\d/.test(prev || ''))) break;
         // „§ 218 und Absatz 4 Satz 2“: Qualifier direkt nach Konjunktion, obwohl die Norm noch keinen hatte → neuer (interner) Verweis
         if (!digit && !conn && isConn(prev || '') && lastNorm && !lastNorm.q) break;
@@ -446,21 +468,41 @@
       const tail = text.slice(start, end).match(/(\s*(?:,|bis|und|oder|sowie))+\s*$/);
       if (tail) end -= tail[0].length;
       if (!items.length) { re.lastIndex = start + m[0].length; continue; }
-      runs.push({ start, end, items, isArt: /^Art/.test(m[1]) });
-      re.lastIndex = end;
+      // "§ 226 Abs. 1 Nr. 1 in Verbindung mit Absatz 2": Absatz 2 gehört noch zu § 226, nicht zur Norm, in der das steht
+      const tails = [];
+      let lawEnd = end;
+      for (let g; (g = text.slice(lawEnd).match(TAIL));) {
+        const n0 = tails.length;
+        for (let at = lawEnd + g[0].length; ;) {
+          IREFY.lastIndex = at;
+          const x = IREFY.exec(text);
+          if (!x || /^\s+(?:des|der)\s+(?:§|Art|Abs|Satz|Sätz|Nummer|Nr\.|Anlage|Anhang)/.test(text.slice(at + x[0].length)) || /^\.\d/.test(text.slice(at + x[0].length))) break;
+          lawEnd = at + x[0].length;
+          tails.push({ s: at, e: lawEnd, abs: spec(x[1]).split(/[,-]/)[0] });
+          const c = text.slice(lawEnd).match(/^\s*(?:,|und|oder|sowie)\s+/);
+          if (!c) break;
+          at = lawEnd + c[0].length;
+        }
+        if (tails.length === n0) break;
+      }
+      runs.push({ start, end, lawEnd, tails, items, isArt: /^Art/.test(m[1]) });
+      re.lastIndex = lawEnd;
     }
 
     // 2. Ketten, die nur durch Komma/und/oder/sowie getrennt sind, gehören zusammen:
     //    Das Gesetz hinter der letzten Kette gilt für alle ("§§ 222, 224 …, §§ 225 und 226 der ZPO")
     // Wirkt das Wort hinter "des/der" wie ein Gesetz? ("der Schuldner" nicht, "der Verordnung" schon)
     const LAWISH = /(gesetz|gesetzes|ordnung|buch|buchs|buches|buche|verordnung|richtlinie|vertrag|vertrags|übereinkommens?|abkommens?|satzung|bekanntmachung|regelung)$/i;
+    const dflt = ctx.dflt || ctx.slug; // in § 100a StPO steht das Gesetz in der Überschrift der Nummer ("aus dem Betäubungsmittelgesetz:")
     const lawAfterX = end => {
       const after = text.slice(end).match(/^\s+(?:(des|der|dieses|dieser)\s+)?([A-Za-zÄÖÜäöüß-]+)/);
-      if (!after) return { slug: ctx.slug, explicit: false };
+      if (/^\s+(?:desselben|derselben|jenes|jener|(?:des|der)\s+(?:vor)?genannten)\s/.test(text.slice(end))) return { slug: null, explicit: true }; // "§ 9 des genannten Gesetzes"
+      if (!after) return { slug: dflt, explicit: false };
       const art = after[1], word = after[2];
-      const sgb = sgbSlug(text.slice(end).replace(/^\s+/, ''));
+      const sgb = sgbSlug(text.slice(end).replace(/^\s+/, ''), /^sgb_/.test(ctx.slug));
       if (sgb) return { slug: sgb, explicit: true };
       if (LAWS[word]) return { slug: LAWS[word], explicit: true };
+      if (DV[ctx.slug] && art === 'des' && word === 'Gesetzes' && !/^\s+des\s+Gesetzes\s+(?:über|zur?|zum|vom|gegen|betreffend|für)\b/.test(text.slice(end))) return { slug: DV[ctx.slug], explicit: true };
       if (otherAct(text.slice(end), ctx.slug)) return { slug: null, explicit: true };
       if (art === 'dieses' || art === 'dieser') return { slug: ctx.slug, explicit: true };
       if (art && /^[A-ZÄÖÜ]/.test(word)) {
@@ -469,17 +511,26 @@
         if (hit) return { slug: hit[1], explicit: true };
         const ts = titleSlug(rest);
         if (ts) return { slug: ts, explicit: true };
-        if (LAWISH.test(word) || /^(Verordnung|Richtlinie|Gesetz|Gesetzes|Anlage|Anhang)/.test(word)) return { slug: null, explicit: true }; // unbekanntes Gesetz: kein Link
-        return { slug: ctx.slug, explicit: false };
+        const phrase = (text.slice(end).match(/^\s+(?:des|der)\s+((?:-?[A-ZÄÖÜ][^\s,.;:()]*\s*|und\s+-\S+\s*){1,6})/) || ['', ''])[1].trim().split(/\s+/); // "des Deutsche Bahn Gründungsgesetzes"
+        if (phrase.some(w => LAWISH.test(w)) || /^(Verordnung|Richtlinie|Gesetz|Gesetzes|Anlage|Anhang)/.test(word)) return { slug: null, explicit: true }; // unbekanntes Gesetz: kein Link
+        return { slug: dflt, explicit: false };
       }
       if (/^[A-ZÄÖÜ][A-Za-zäöü]*[A-Z]/.test(word)) return { slug: abbrSlug(word), explicit: true }; // Abkürzung laut Gesamtverzeichnis
-      return { slug: ctx.slug, explicit: false };
+      return { slug: dflt, explicit: false };
     };
-    const lawAfter = end => lawAfterX(end).slug;
     for (let i = runs.length - 1; i >= 0; i--) {
       const r = runs[i], next = runs[i + 1];
-      const joined = next && next.isArt === r.isArt && /^\s*(?:,|und|oder|sowie)?\s*$/.test(text.slice(r.end, next.start));
-      r.slug = joined ? next.slug : lawAfter(r.end);
+      const gap = next ? text.slice(r.lawEnd, next.start) : '';
+      const joined = next && next.isArt === r.isArt && /^\s*(?:,|und|oder|sowie)?\s*$/.test(gap);
+      const law = lawAfterX(r.lawEnd + (r.tails.length && /^,\s+de[rs]\s+(?!§)/.test(text.slice(r.lawEnd)) ? 1 : 0));
+      // "des § 14 oder des § 17 des Körperschaftsteuergesetzes", "§ 69 Absatz 2 sowie die §§ 70 und 70a des Asylgesetzes"
+      const chain = next && !law.explicit && next.explicit && next.isArt === r.isArt && /^\s*,?\s*(?:(?:und|oder|sowie)\s+)?(?:die|der|den|des|dem)\s+$/.test(gap);
+      r.slug = joined || chain ? next.slug : law.slug;
+      r.explicit = joined || chain ? next.explicit : law.explicit;
+      r.own = (joined || chain) && !law.explicit && r.slug !== ctx.slug; // könnte auch das eigene Gesetz meinen
+      if (/\b(?:dessen|deren)\s+$/.test(text.slice(0, r.start))) { r.slug = null; r.explicit = true; r.own = false; }
+      // Gibt es die Norm im eigenen Gesetz nicht, ist das nächste genannte Gesetz gemeint ("§ 340 in Verbindung mit § 227 des Strafgesetzbuches")
+      r.alt = r.explicit ? (r.slug !== ctx.slug ? r.slug : null) : (next && next.alt) || (ctx.slug === 'bgbeg' ? 'bgb' : null);
     }
     // "Artikel 248 §§ 1 bis 12, 13 … und §§ 14 bis 16" oder "Artikel 247 § 12 … in Verbindung mit § 6 … des EGBGB":
     // die Paragraphen gehören zum Artikel, das Gesetz steht am Ende der Kette
@@ -490,14 +541,14 @@
       r.hasParas = true;
       const group = [];
       for (let j = i + 1; j < runs.length && !runs[j].isArt; j++) {
-        if (j > i + 1 && !CONT.test(text.slice(runs[j - 1].end, runs[j].start))) break;
+        if (j > i + 1 && !CONT.test(text.slice(runs[j - 1].lawEnd, runs[j].start))) break;
         group.push(runs[j]);
       }
       let slug = null;
-      for (const g of group) { const x = lawAfterX(g.end); if (x.explicit) { slug = x.slug; break; } }
+      for (const g of group) { const x = lawAfterX(g.lawEnd); if (x.explicit) { slug = x.slug; break; } }
       // "Artikel 247 § 6 … sowie Artikel 246a § 1 des EGBGB": Das Gesetz steht erst hinter dem nächsten Artikel
       const nx = runs[i + 1 + group.length];
-      if (!slug && nx && nx.isArt && CONT.test(text.slice(group[group.length - 1].end, nx.start))) slug = nx.slug;
+      if (!slug && nx && nx.isArt && CONT.test(text.slice(group[group.length - 1].lawEnd, nx.start))) slug = nx.slug;
       if (!slug) slug = r.slug;
       r.slug = slug;
       group.forEach(g => { g.artNum = r.items[0].num; g.slug = slug; });
@@ -507,18 +558,20 @@
     // 3. Ausgeben (Text zwischen den Zitaten auf normeninterne Verweise prüfen)
     const plain = (a, b) => frag.append(internalRefs(text.slice(a, b), ctx, text.slice(b)));
     // "gemäß Artikel 3 Nummer 3 oder … gemäß Artikel 3 Nummer 4 der Verordnung": beide meinen die Verordnung
-    const alien = new Set(runs.filter(r => r.isArt && (r.slug !== ctx.slug || foreignArt(text.slice(r.end)))).flatMap(r => r.items.map(x => x.num)));
+    const alien = new Set(runs.filter(r => r.isArt && (r.slug !== ctx.slug || foreignArt(text.slice(r.lawEnd)))).flatMap(r => r.items.map(x => x.num)));
     const own = [];
     let last = 0;
     for (const r of runs) {
       let slug = r.slug;
       const sameArt = r.isArt && slug === ctx.slug && ctx.slug !== 'gg';
-      if (sameArt && (!ART_LAWS.has(slug) || foreignArt(text.slice(r.end)) || alien.has(r.items[0].num))) slug = null;
+      if (sameArt && (!ART_LAWS.has(slug) || foreignArt(text.slice(r.lawEnd)) || alien.has(r.items[0].num))) slug = null;
+      // Die Einführungsgesetze zählen nach Artikeln: ein bloßer "§ 1128" meint dort das Hauptgesetz
+      if (slug === ctx.slug && ART_LAWS.has(slug) && !r.isArt && !r.artNum && !ownArt) slug = { bgbeg: 'bgb', stgbeg: 'stgb', hgbeg: 'hgb', aoeg_1977: 'ao_1977' }[slug] || null;
       plain(last, r.start);
       // Artikelnummer bleibt unverlinkt, wenn Paragraphen folgen (die Paragraphen tragen die Links)
-      if (!slug || r.hasParas) { frag.append(text.slice(r.start, r.end)); last = r.end; continue; }
+      if (!slug || r.hasParas) { frag.append(text.slice(r.start, r.lawEnd)); last = r.lawEnd; continue; }
       const artNum = r.artNum || (!r.isArt && slug === ctx.slug && ownArt) || null;
-      let p = r.start;
+      let p = r.start, lastA = null;
       for (const it of r.items) {
         if (slug === ctx.slug && normUrl(slug, it.num, r.isArt, artNum).endsWith('/' + ctx.file)) {
           // Verweis der Norm auf sich selbst: Absatz, Satz usw. werden zu internen Verweisen
@@ -530,12 +583,26 @@
         const e = r.items.length === 1 ? r.end : it.e;
         frag.append(text.slice(p, it.s));
         const a = el('a', { href: normUrl(slug, it.num, r.isArt, artNum), class: 'gx-ref' + (e - it.s > 24 ? ' gx-long' : ''), 'data-abs': it.abs ? it.abs + (it.absTo ? '-' + it.absTo : '') : '', text: text.slice(it.s, e) });
+        if (r.own && slug !== ctx.slug) a._own = normUrl(ctx.slug, it.num, r.isArt);
+        if (slug === ctx.slug && r.alt) a._alt = normUrl(r.alt, it.num, r.isArt);
         frag.append(a);
+        lastA = a;
         if (sameArt) own.push(a);
         p = e;
       }
       frag.append(text.slice(p, r.end));
       last = r.end;
+      if (lastA) {
+        let abs = lastA.dataset.abs.split('-')[0];
+        for (const t of r.tails) {
+          frag.append(text.slice(last, t.s));
+          const a = el('a', { href: lastA.getAttribute('href'), class: 'gx-ref' + (t.e - t.s > 24 ? ' gx-long' : ''), 'data-abs': t.abs || abs, 'data-cabs': abs, text: text.slice(t.s, t.e) });
+          if (lastA._alt) a._alt = lastA._alt;
+          frag.append(a);
+          if (t.abs) abs = t.abs;
+          last = t.e;
+        }
+      }
     }
     plain(last, text.length);
     if (own.length) checkArts(ctx.slug, own);
@@ -543,7 +610,7 @@
   }
 
   // Verweise innerhalb derselben Norm: "Absatz 1 Satz 2", "Sätze 3, 5 und 7", "Absatz 2 Satz 2 Nr. 3 bis 7"
-  const NL = '(\\d+[a-z]?(?:\\s*(?:,|und|oder|bis)\\s*\\d+[a-z]?)*)';
+  const NL = '(\\d+[a-z]?(?:\\s*(?:,\\s*(?:und|oder)\\b|,|und|oder|bis)\\s*\\d+[a-z]?)*)';
   // Buchstaben: "a", "a und b", "a bis c", auch "aa"
   const LT = '(?:[a-z]|aa|bb|cc|dd|ee|ff|gg|hh|ii|jj|kk|ll|mm|nn)\\b';
   const LL = '(' + LT + '(?:\\s*(?:,|und|oder|bis)\\s*' + LT + ')*)';
@@ -551,7 +618,7 @@
   // "zweiter Halbsatz", "Halbsatz 2", "2. Halbsatz", "letzter Halbsatz", "erster oder zweiter Halbsatz"
   const HW = '(?:Halbsatz(?:es)?|Halbs\\.|Hs\\.|Teilsatz(?:es)?)', HO = '(?:(?:erst|zweit|dritt|viert|letzt)e[rnsm]?|\\d\\.)';
   const HX = '(?:' + HO + '(?:\\s+(?:und|oder)\\s+' + HO + ')?\\s+' + HW + '|' + HW + '\\s+\\d\\b)';
-  const IREF = new RegExp('\\b(?:(?:(?:Absatz|Absatzes|Absätze|Absätzen|Abs\\.)\\s+' + NL +
+  const IREF = new RegExp('\\b(?:(?:(?:(?:Absatz|Absatzes|Absätze|Absätzen)\\s+|Abs\\.\\s*)' + NL +
     '(?:\\s+(?:Satz|Satzes|Sätze|Sätzen|S\\.)\\s+' + NL + ')?(?:\\s+(?:Nummer|Nummern|Nr\\.)\\s+' + NL + LIT + ')?' +
     '|(?:Satz|Satzes|Sätze|Sätzen)\\s+' + NL + '(?:\\s+(?:Nummer|Nummern|Nr\\.)\\s+' + NL + LIT + ')?' +
     '|(?:Nummer|Nummern)\\s+' + NL + LIT +
@@ -560,8 +627,9 @@
     '|(?<=\\b(?:im|des|dem|vom|der|den)\\s)(?<own>' + HX + '))', 'g');
   const HSTART = new RegExp('^' + HX); // "§ 53e Halbsatz 1"
   const hsNums = t => [...(t || '').matchAll(/erst|zweit|dritt|viert|letzt|\d/g)].map(x => ({ erst: '1', zweit: '2', dritt: '3', viert: '4', letzt: 'z' })[x[0]] || x[0]).join(',');
+  const IREFY = new RegExp(IREF.source, 'y');
   // "3, 5 und 7" → "3,5,7"; "3 bis 7" → "3-7"
-  const spec = list => !list ? '' : list.split(/\s*(?:,|\bund\b|\boder\b)\s*/).filter(Boolean)
+  const spec = list => !list ? '' : list.split(/\s*(?:,\s*(?:und|oder)\b|,|\bund\b|\boder\b)\s*/).filter(Boolean)
     .map(x => x.replace(/\s*\bbis\b\s*/, '-')).join(',');
   // Verweise auf Gliederungseinheiten: "des Abschnitts 3 Titel 2a Untertitel 1"
   // Zählung: "Abschnitt 3", "3. Abschnitt", "Dritter Abschnitt", "Teil II"
@@ -603,10 +671,12 @@
     while ((m = SREF.exec(text))) {
       // "Anlage 1 Teil 2" o. Ä. gehört nicht zur Gliederung des Gesetzes
       if (/(?:Anlage|Anhang|Anhangs|Anlagen)\s+\S+\s*$/.test(text.slice(0, m.index))) continue;
-      const slug = srefLaw(text.slice(m.index + m[0].length) + (after || ''), ctx);
+      let slug = srefLaw(text.slice(m.index + m[0].length) + (after || ''), ctx);
       if (!slug) continue;
-      const levels = levelsOf(m[0]);
-      if (!levels.length || levels.some(l => !l.num)) continue;
+      let levels = levelsOf(m[0]);
+      const book = /^sgb_/.test(ctx.slug) && slug === ctx.slug && levels.find(l => l.k === 'Buch'); // "Drittes Kapitel des Fünften Buches"
+      if (book) { slug = sgbSlug('SGB ' + book.num); levels = levels.filter(l => l !== book); }
+      if (!slug || !levels.length || levels.some(l => !l.num)) continue;
       f.append(internalRefs0(text.slice(last, m.index), ctx, text.slice(m.index) + (after || '')));
       const label = m[0]; // m wird von der Schleife überschrieben, bevor das Inhaltsverzeichnis da ist
       const sp = el('span', { class: 'gx-sref-wait', text: label });
@@ -636,6 +706,34 @@
     if (/^(?:des|dieses)\s+(?:Gesetzes\b(?=\s*(?:$|[,.;]))|Einführungsgesetzes\s+zum\s+Bürgerlichen)/.test(r)) return false;
     if (/^(?:der|des|dieser|dieses|zum|zur)\s+(?:[A-ZÄÖÜ][^\s,.;]*\s+){0,2}[A-ZÄÖÜa-zäöüß-]*(?:gesetz(?:es)?|ordnung|richtlinie|vertrag(?:e?s)?|übereinkommens?|abkommens?|charta)\b/i.test(r) && /^\S+\s+[A-ZÄÖÜ]/.test(r)) return true;
     return /^in\s+(?:der|seiner|ihrer)\s+(?:am|bis|vor)\b[^;]{0,60}?\bgeltenden Fassung\b/.test(r); // frühere Fassung: der heutige Text wäre irreführend
+  }
+  // Nach dem Aufbau einer Norm: Verweise ohne Ziel wieder zu Text machen. Lieber kein Verweis als ein falscher.
+  function tidyRefs(root, slug) {
+    root.querySelectorAll('.gx-iref').forEach(r => { if (!irefTargets(r).length) r.replaceWith(...r.childNodes); });
+    const all = [...root.querySelectorAll('a.gx-ref:not(.gx-sref):not(.gx-def)')], shared = all.filter(a => a._own);
+    const own = all.filter(a => new RegExp('^/' + slug + '/(?:__|art_[^_]+__)').test(a.getAttribute('href')));
+    if (!own.length && !shared.length) return;
+    loadToc(slug).then(async d => {
+      const files = new Set(d.filter(x => x.f).map(x => x.f));
+      if (!files.size) return;
+      const ranges = [...files].map(f => f.match(/^___(\d+)([a-z]*)_(?:bis|und)_(\d+)([a-z]*)\.html$/)).filter(Boolean);
+      const val = (n, l) => n * 1000 + [...l].reduce((x, c) => x * 27 + c.charCodeAt(0) - 96, 0);
+      for (const a of own) {
+        const f = a.getAttribute('href').split('/').pop();
+        if (files.has(f)) continue;
+        const m = f.match(/^__(\d+)([a-z]*)\.html$/);
+        const v = m && val(+m[1], m[2]), g = m && ranges.find(x => v >= val(+x[1], x[2]) && v <= val(+x[3], x[4]));
+        if (g) { a.setAttribute('href', '/' + slug + '/' + g[0]); continue; }
+        const alt = a._alt && a._alt.split('/');
+        if (alt && (await loadToc(alt[1]).catch(() => [])).some(x => x.f === alt[2])) a.setAttribute('href', a._alt);
+        else a.replaceWith(...a.childNodes);
+      }
+      // "§ 397 Absatz 3 und der §§ 185 und 187 des Gerichtsverfassungsgesetzes": § 397 gibt es dort nicht, wohl aber im eigenen Gesetz
+      for (const a of shared) {
+        const f = a._own.split('/').pop();
+        if (files.has(f) && (await known404(a.getAttribute('href')))) a.setAttribute('href', a._own);
+      }
+    }).catch(() => { /* Links bleiben */ });
   }
   // Verweise auf Artikel desselben Gesetzes gegen das Verzeichnis prüfen: "Artikel 57" → "Art 57 und 58"; unbekannte Artikel bleiben Text
   function checkArts(slug, links) {
@@ -707,7 +805,10 @@
     IREF.lastIndex = 0;
     while ((m = IREF.exec(text))) {
       // "Absatz 1 des § 5" oder "Satz 1 der Verordnung" zeigt woanders hin
-      if (/^\s+(?:des|der|dieser Verordnung)\s+(?:§|Art|[A-ZÄÖÜ])/.test(text.slice(m.index + m[0].length) + (after || ''))) continue;
+      const rest = text.slice(m.index + m[0].length) + (after || '');
+      if (foreignAfter(rest)) continue;
+      // "Nummer 1.3.4" und "Anlage 2 Abschnitt 1 Nummer 3" zählen in einer Anlage
+      if (/^\.\d/.test(rest) || /(?:Anlagen?|Anhangs?|Regelung|Tabelle)(?:\s+(?!und|oder|nach)[0-9A-Z]+[a-z]?)?(?:\s+(?:Abschnitt|Unterabschnitt|Teil|Kapitel|Buchstabe|Nummer|Nr\.)\s+[^\s,;]+)*\s+$/.test(text.slice(0, m.index))) continue;
       const abs = spec(m[1]), satz = spec(m[2] || m[5]), nr = spec(m[3] || m[6] || m[8]), lit = spec(m[4] || m[7] || m[9] || m[10]);
       // "Absatz 4a Satz 3 sowie Satz 5": der Absatz gilt in der Aufzählung weiter
       const gap = text.slice(last, m.index);
@@ -881,7 +982,7 @@
       let dd = ref.closest('dd');
       while (dd && !dd.querySelector('.gx-isen')) dd = dd.parentElement.closest('dd');
       const own = dd ? pick([...dd.querySelectorAll('.gx-isen')].filter(x => x.closest('dd') === dd), 'satz', ref.dataset.isatz) : [];
-      if (own.length) return own;
+      if (own.length && (own.length > 1 || !own[0].contains(ref))) return own;
     }
     if (ref.dataset.isatz) return absEls.flatMap(e => pick([...e.querySelectorAll('.gx-sen')], 'satz', ref.dataset.isatz)).flatMap(sen => {
       // Satz, der in eine Aufzählung mündet ("…, so ermäßigt sich 1. … 2. …"): die Aufzählung gehört dazu
@@ -927,9 +1028,9 @@
       return [par[par.length - 1] || abs];
     }
     if (a.classList.contains('gx-sref')) return [];
-    const rest = a.textContent.replace(/\s+/g, ' ').replace(/^\s*\d+[a-z]?\s*/, '').replace(/\bNrn?\./g, 'Nummer').replace(/\bS\.\s?(?=\d)/g, 'Satz ').replace(HSTART, 'Satz 1 $&');
+    const rest = a.textContent.replace(/\s+/g, ' ').replace(/^\s*\d+[a-z]{0,2}\s*/, '').replace(/\bNrn?\./g, 'Nummer').replace(/\bS\.\s?(?=\d)/g, 'Satz ').replace(HSTART, 'Satz 1 $&');
     if (!rest) return [];
-    return [...new Set([...internalRefs0(rest, { abs: '' }).querySelectorAll('.gx-iref')].flatMap(r => irefTargets(r, art)))];
+    return [...new Set([...internalRefs0(rest, { abs: a.dataset.cabs || '' }).querySelectorAll('.gx-iref')].flatMap(r => irefTargets(r, art)))];
   }
 
   // § und Nummer nie trennen
@@ -939,14 +1040,15 @@
   function splitSentences(text) {
     const out = [];
     let begin = 0;
-    const re = /[.!?]\s+(?=[A-ZÄÖÜ„"])/g;
+    const re = /[.!?]\s+(?=[A-ZÄÖÜ„"§])/g;
     let m;
     while ((m = re.exec(text))) {
       const before = text.slice(begin, m.index);
       const w = (before.match(/(\S+)$/) || ['', ''])[1];
-      const bare = w.replace(/^[(„"]/, '').toLowerCase();
+      const bare = w.replace(/^[(„"‚]+/, '').toLowerCase();
       const nextWord = (text.slice(m.index + m[0].length).match(/^\S+/) || [''])[0];
       if (/^\d+$/.test(bare) && MONTHS.test(nextWord)) continue; // 25. Mai, 1. Januar
+      if (/^\d{1,3}$/.test(bare) && ORD_NOUN.test(nextWord) && !/(?:§§?|Abs\.|Absatz|Nr\.|Nummer|Satz|Artikel|Sätze|bis|und|oder|,)\s+$/.test(before.slice(0, before.length - w.length))) continue; // "ihr 48. Lebensjahr"
       if (/^\d{1,3}$/.test(bare) && ORD_BEFORE.test(before.slice(0, before.length - w.length))) continue;
       if (/^[a-zäöü]$/.test(bare)) continue;      // z. B., i. V. m.
       if (ABBR.has(bare)) continue;
@@ -967,6 +1069,17 @@
     return c.textContent;
   }
 
+  // "2. aus dem Betäubungsmittelgesetz: a) Straftaten nach § 29 …": Gesetz aus der Überschrift der Nummer
+  function headLaw(node, stop) {
+    for (let dl = node.parentElement && node.parentElement.closest('dl'); dl && stop.contains(dl); dl = dl.parentElement.closest('dl')) {
+      const t = (dl.previousSibling ? dl.previousSibling.textContent : '').replace(/\s+/g, ' ').trim();
+      const m = t.match(/^aus (?:dem|der) ([A-ZÄÖÜ].{3,80}?):$/);
+      if (!m) continue;
+      const hit = LONG.find(([r]) => r.test(m[1]));
+      return (hit && hit[1]) || LAWS[m[1]] || titleSlug(m[1]);
+    }
+    return null;
+  }
   function renderAbsatz(src, ctx) {
     ctx = ctx || CTX;
     const official = !!src.querySelector('sup.Rec');
@@ -1038,7 +1151,7 @@
     const runs = [...clone.childNodes].filter(n => n.nodeType === 3 && n.data.trim());
     const parts = runs.map(n => { const t = nbsp(n.data.replace(/\s+/g, ' ').trim()); return official ? [t] : splitSentences(t); });
     let total = 1;
-    parts.forEach((ps, i) => { total += ps.length - 1; if (i > 0 && /^[A-ZÄÖÜ]/.test(ps[0] || '')) total++; });
+    parts.forEach((ps, i) => { total += ps.length - 1; if (i > 0 && /^[A-ZÄÖÜ§]/.test(ps[0] || '')) total++; });
     let counter = 0;
     runs.forEach((n, i) => {
       const f = document.createDocumentFragment();
@@ -1055,7 +1168,7 @@
           const no = recOf.get(n);
           if (no) { counter = parseInt(no, 10); sp.append(el('sup', { class: 'gx-s', text: no })); }
         }
-        const starts = !official && ((i === 0 && j === 0) || j > 0 || /^[A-ZÄÖÜ]/.test(t));
+        const starts = !official && ((i === 0 && j === 0) || j > 0 || /^[A-ZÄÖÜ§]/.test(t));
         if (starts && total > 1) sp.append(el('sup', { class: 'gx-s', text: String(++counter) }));
         else if (starts) counter++;
         sp.dataset.satz = String(Math.max(1, counter));
@@ -1072,7 +1185,19 @@
     for (const n of nodes) {
       if (n.parentElement.closest('a, .gx-s, .gx-num, .gx-sen')) continue;
       if (n.parentElement === clone) continue; // schon verarbeitet
-      if (/§|Art|Abs|Satz|Sätz|Numm|Nr\.|Buchst|Abschnitt|Titel|Buch|Teil|Kapitel/.test(n.data)) n.replaceWith(linkify(nbsp(n.data), c2));
+      // Mehrere Sätze in einer Nummer: eigene Zählung (ohne Ziffern, die stehen im Original auch nicht), "Satz 2" meint dort den Satz der Nummer
+      const box = n.parentElement, dd0 = box.closest('dd');
+      if (!official && dd0 && (box === dd0 || (box.tagName === 'DIV' && box.parentElement === dd0)) && [...box.childNodes].every(k => k === n || (k.nodeType === 3 ? !k.data.trim() : k.tagName === 'DL' && (n.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING)))) {
+        const ss = splitSentences(nbsp(sentGaps(n.data).replace(/\s+/g, ' ').trim()));
+        if (ss.length > 1) {
+          const hl = headLaw(n, clone), cx = hl ? Object.assign({}, c2, { dflt: hl }) : c2;
+          const f = document.createDocumentFragment();
+          ss.forEach((t, i) => { if (i) f.append(' '); const sp = el('span', { class: 'gx-isen', 'data-satz': String(i + 1) }); sp.append(linkify(t, cx)); f.append(sp); });
+          n.replaceWith(f);
+          continue;
+        }
+      }
+      if (/§|Art|Abs|Satz|Sätz|Numm|Nr\.|Buchst|Abschnitt|Titel|Buch|Teil|Kapitel/.test(n.data)) { const hl = headLaw(n, clone); n.replaceWith(linkify(nbsp(n.data), hl ? Object.assign({}, c2, { dflt: hl }) : c2)); }
       else { const g = sentGaps(n.data); if (g !== n.data) n.data = g; }
     }
     clone.className = 'gx-abs gx-complex';
@@ -1248,7 +1373,7 @@
     return defMem.get(slug);
   }
   async function loadDefsRaw(slug) {
-    const key = 'gx-defs5:' + slug;
+    const key = 'gx-defs6:' + slug;
     try {
       const c = JSON.parse(localStorage.getItem(key) || 'null');
       if (c && Date.now() - c.t < 7 * 864e5) return c.d;
@@ -1542,6 +1667,31 @@
   const cache = new Map();
   let pop = null, popTimer = null, hideTimer = null;
 
+  // Text eines Absatzes für die Vorschau: Aufzählungen und Sätze durch Leerzeichen getrennt, ohne Satzziffern
+  function flatText(node) {
+    const c = node.cloneNode(true);
+    c.querySelectorAll('sup.Rec, .gx-s, .gx-rec').forEach(x => x.replaceWith(' '));
+    c.querySelectorAll('dt, dd, tr, td, th, pre, br').forEach(x => { x.before(' '); x.after(' '); });
+    return sentGaps(c.textContent.replace(/\s+/g, ' ').trim());
+  }
+  const PMAX = 700;
+  // Langer Absatz, und die zitierte Stelle läge hinter dem Ende der Vorschau: dort beginnen ("(1) … 5. Personen, die …")
+  function excerpt(s, a, data) {
+    if (s.length <= PMAX) return s;
+    let at = 0;
+    try {
+      if (/Satz|Sätze|S\.|N[ru]|Buchst|Halbs/.test(a.textContent)) {
+        if (!data.art) { data.art = el('div', { class: 'gx-art', 'data-file': data.N.file }); data.art.append(...data.N.abs.map(n => renderAbsatz(n, { slug: data.N.slug, file: data.N.file }))); }
+        const t = refTargets(a, data.art).find(x => !x.classList.contains('gx-abs') && s.startsWith(flatText(x.closest('.gx-abs')).slice(0, 30)));
+        const key = t && flatText(t);
+        const i = key ? s.indexOf(key.slice(0, 60)) : -1;
+        if (i >= 0 && i + Math.min(key.length, 300) > PMAX) at = i;
+        if (at && t.tagName === 'DD' && t.previousElementSibling) { const nr = t.previousElementSibling.textContent.trim() + ' '; if (s.slice(at - nr.length, at) === nr) at -= nr.length; }
+      }
+    } catch (e) { /* dann der Anfang */ }
+    const num = at ? (s.match(/^\(\d+[a-z]?\)\s*/) || [''])[0] + '… ' : '';
+    return num + s.slice(at, at + PMAX) + (at + PMAX < s.length ? ' …' : '');
+  }
   async function preview(a) {
     const url = a._sref ? a.getAttribute('href') : await resolveUrl(new URL(a.getAttribute('href'), location.href).pathname);
     if (url.includes('#')) return; // Stelle in der Gesamtausgabe: keine Vorschau, Klick führt hin
@@ -1549,8 +1699,8 @@
       const N = parseNorm(doc, url);
       if (!N) return null;
       const t = (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '');
-      const abs = N.abs.map(n => n.textContent.replace(/\s+/g, ' ').trim()).filter(s => s && s !== '*)');
-      return { t, abs };
+      const abs = N.abs.map(flatText).filter(s => s && s !== '*)');
+      return { t, abs, N };
     }).catch(() => null));
     const data = a._sref || await cache.get(url);
     if (!data || !a.matches(':hover')) return;
@@ -1571,7 +1721,7 @@
     closePop();
     pop = el('div', { class: 'gx-pop', role: 'dialog' },
       el('div', { class: 'gx-pop-t', text: data.t }),
-      ...shown.map(s => el('p', { text: s.length > 700 ? s.slice(0, 700) + ' …' : s })),
+      ...shown.map(s => el('p', { text: a._sref ? s : excerpt(s, a, data) })),
       data.abs.length > shown.length ? el('p', { class: 'gx-pop-more', text: '…' }) : null,
       el('div', { class: 'gx-pop-acts' },
         el('button', { type: 'button', class: 'gx-pop-side', text: 'Hier öffnen', onclick: here }),
@@ -2044,6 +2194,7 @@
       v.main.scrollTop = 0;
       v.focus = isMain ? flashTarget(v.article, location.hash) : null;
       if (q) { v.focus = markQuery(v.article, q) || v.focus; v.toCurrent(); }
+      tidyRefs(v.article, N.slug);
       markDefs(v.article, N.slug, N.lawAbbr);
       if (v.focus) v.toCurrent();
       if (jump) v.arrive(jump);
@@ -2215,6 +2366,7 @@
           if (!n || !n.abs.length) { s.sec.classList.add('gx-gone'); s.sec.querySelector('.gx-loading').remove(); continue; }
           const ctx = { slug: n.slug, file: n.file };
           s.sec.querySelector('.gx-loading').replaceWith(el('div', { class: 'gx-text' }, ...n.abs.map(x => renderAbsatz(x, ctx))));
+          tidyRefs(s.sec, n.slug);
           markDefs(s.sec, n.slug, N.lawAbbr);
         } catch (e) {
           s.sec.querySelector('.gx-loading').textContent = 'Konnte nicht geladen werden.';
@@ -2246,6 +2398,7 @@
       if (!abs.length) { sec.classList.add('gx-gone'); if (ph) ph.remove(); return; }
       const ctx = { slug: N.slug, file: sec.dataset.file };
       ph.replaceWith(el('div', { class: 'gx-text' }, ...abs.map(x => renderAbsatz(x, ctx))));
+      tidyRefs(sec, N.slug);
       markDefs(sec, N.slug, N.lawAbbr);
     };
     v.fill = sec => { io.unobserve(sec); fill(sec); };
