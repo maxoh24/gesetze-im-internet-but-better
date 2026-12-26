@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.5.13 (26.12.2026)
+
+**Fehlerbehebungen**
+- Der Kurztitel einer zitierten Vorschrift gilt nicht mehr als Legaldefinition (zB „Beweisaufnahme“ in § 363 ZPO, dort Teil des Namens der Verordnung (EU) 2020/1783). Innerhalb solcher Titel werden auch keine anderen Begriffe mehr markiert.
+
 ## 1.5.12 (26.12.2026)
 - Weitere Gesetze und Verordnungen werden mit ihrem Kurztitel erkannt (zB Produktsicherheitsgesetz, Berufsbildungsgesetz, Makler- und Bauträgerverordnung).
 
