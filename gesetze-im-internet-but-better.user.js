@@ -1024,6 +1024,12 @@
           return;
         }
         // Satzziffern innerhalb einer Nummer: eigene Zählung, "Satz 2" meint dort den Satz der Nummer
+        // Satz 1 trägt dort oft keine Ziffer: alles vor der Ziffer 2
+        if (no === '2' && !(x.previousElementSibling && x.previousElementSibling.matches('.gx-isen'))) {
+          const pre = [];
+          for (let q = x.previousSibling; q; q = q.previousSibling) pre.unshift(q);
+          if (pre.some(q => q.textContent.trim())) { const one = el('span', { class: 'gx-isen', 'data-satz': '1' }); pre[0].before(one); one.append(...pre); }
+        }
         const sp = el('span', { class: 'gx-isen', 'data-satz': no }, el('sup', { class: 'gx-rec', text: no }));
         for (let nx = x.nextSibling; nx && !(nx.nodeType === 1 && nx.matches('sup.Rec'));) { const k = nx.nextSibling; sp.append(nx); nx = k; }
         x.replaceWith(sp);
