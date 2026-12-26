@@ -540,7 +540,7 @@
       if (r.isArt || next.isArt || ART_LAWS.has(ctx.slug) || dflt !== ctx.slug) continue;
       if (r.own) { r.grp = next.own && next.slug === r.slug ? next.grp : { t: text }; continue; }
       if (r.explicit || r.slug !== ctx.slug || !LINKGAP.test(gap)) continue;
-      if (next.explicit && next.slug && next.slug !== ctx.slug) { r.cand = next.slug; r.grp = { t: text, base: parseInt(next.items[0].num, 10) }; }
+      if (next.explicit && next.slug && next.slug !== ctx.slug) { r.cand = next.slug; r.grp = { t: text, base: /Verbindung|V\./.test(gap) ? parseInt(next.items[0].num, 10) : 0 }; }
       else if (next.cand && !/Verbindung|V\./.test(gap)) { r.cand = next.cand; r.grp = next.grp; }
     }
     // "Artikel 248 §§ 1 bis 12, 13 … und §§ 14 bis 16" oder "Artikel 247 § 12 … in Verbindung mit § 6 … des EGBGB":
@@ -725,16 +725,18 @@
   // Welches Gesetz ist bei einer mehrdeutigen Kette gemeint? Zwei Indizien (geprüft an 77 Ketten aus 172 Gesetzen):
   // 1. Den zitierten Absatz/Satz gibt es nur in einem der beiden Gesetze. 2. Der Satz passt inhaltlich deutlich besser zur fremden Norm.
   // Sonst bleibt es bei der Zuordnung nach dem Wortlaut.
-  const COMMON = new Set('ablauf absatz abschlus abschnitt absätz abweichen all allgemein ander anforder angab angemesse anlag anordn anspruch ansprüch anteil antrag antragste anwend arbeit arbeitneh artikel aufenthal aufgab aufheb aufsichts ausgeschl ausnahm ausschlie ausüb beantragt beauftrag bedarf begin begründ begründet behörd bekannt berechtig bereit beruf berücksic beschlus beschränk beschwerd beschäfti besonder besteh besteht bestimm bestimmt beteilig beteiligt betrag betrieb betroffen beträgt bezeichne bezug bleib bleibt buch buchstab bundesans bundesmin bundesrat bürgerlic dabei dadurch darauf dat dau den der dess deutsch dezemb dies dritt durchführ durchgefü dürf eigen eingetrag einricht einschlie eintrag einzeln elektroni enthalt entscheid entsprech erbracht erbring erfolg erfolgt erforderl erfüll erfüllt ergibt erhalt erheb erheblich erklär erlass ermittl ermächtig erst erstatt erteil erteilt erwerb europäisc fall fass festgeste feststell find findet folgend forder frist führ geeignet geg gegenstan gegenüb geltend gemacht gemeinsam gemeinsch gemäs genannt genehmig gericht geschäfts gesellsch gesetzbuc gesetzlic gestellt gesundhei gewährlei gewährt geändert gleich grund grundlag grundstüc gründ hab handelt ihn ihr informati inhalt inland innerhalb insbesond insolvenz insoweit interess jahr januar jed jedoch jeweilig kein kost leist leistungs letzt liegt mach massgab massnahm mehrer mindesten mitglied mitglieds mitteil mittel mitzuteil monat möglich müss neu notwendig nutz näher perso person persönlic pflicht prozent prüf rahm recht rechtlich rechtsver regel richt richtlini sach satz schriftli sech sein selbst sicher sicherhei sofer solch soll sonstig sozial spätesten steh steht stell sätz tatsach tatsächli technisch teil teilweis tritt träg tätigkeit umfang umständ unberührt unio unmittelb unterlag unterlieg unternehm unterrich unverzügl verbrauch vereinbar verfahr verfahren verfüg vergleich verhandl verhältni verlang vermögens verordn verpflich versicher vertrag vertret verwaltun verwend veröffent vollstrec vollständ vorausset vorlieg vorschrif weg weggefall weis weiter welch wesentlic wirk wirksam wirtschaf woch word wurd während würd zahl zeitpunkt zeitraum zugrund zulässig zusammenh zustimm zuständig zusätzlic zweck zwisch änder öffentlic übermitte übermittl übersteig übertrag übrig'.split(' '));
-  const stems = t => new Set((t.match(/[A-Za-zÄÖÜäöüß]{5,}/g) || []).map(w => w.toLowerCase().replace(/ß/g, 'ss').replace(/(ungen|ung|es|en|er|em|e|s|n)$/, '').slice(0, 9)).filter(w => !COMMON.has(w)));
+  const COMMON = new Set('absatz acht anzuwend artikel bestimm buchstab dies dritt durch ein elft entgeg entsprech erst fäll fünft gelt gesetz hab halbsatz hatt ihr jeweil kein könn neunt nicht numm nummer paragraph sechst sein siebt sinn soweit sowi sätz unt verbind viert vorschrif war werd wurd zehnt zweit zwölft ablauf absatz abschlus abschnitt absätz abweichen all allgemein ander anforder angab angemesse anlag anordn anspruch ansprüch anteil antrag antragste anwend arbeit arbeitneh artikel aufenthal aufgab aufheb aufsichts ausgeschl ausnahm ausschlie ausüb beantragt beauftrag bedarf begin begründ begründet behörd bekannt berechtig bereit beruf berücksic beschlus beschränk beschwerd beschäfti besonder besteh besteht bestimm bestimmt beteilig beteiligt betrag betrieb betroffen beträgt bezeichne bezug bleib bleibt buch buchstab bundesans bundesmin bundesrat bürgerlic dabei dadurch darauf dat dau den der dess deutsch dezemb dies dritt durchführ durchgefü dürf eigen eingetrag einricht einschlie eintrag einzeln elektroni enthalt entscheid entsprech erbracht erbring erfolg erfolgt erforderl erfüll erfüllt ergibt erhalt erheb erheblich erklär erlass ermittl ermächtig erst erstatt erteil erteilt erwerb europäisc fall fass festgeste feststell find findet folgend forder frist führ geeignet geg gegenstan gegenüb geltend gemacht gemeinsam gemeinsch gemäs genannt genehmig gericht geschäfts gesellsch gesetzbuc gesetzlic gestellt gesundhei gewährlei gewährt geändert gleich grund grundlag grundstüc gründ hab handelt ihn ihr informati inhalt inland innerhalb insbesond insolvenz insoweit interess jahr januar jed jedoch jeweilig kein kost leist leistungs letzt liegt mach massgab massnahm mehrer mindesten mitglied mitglieds mitteil mittel mitzuteil monat möglich müss neu notwendig nutz näher perso person persönlic pflicht prozent prüf rahm recht rechtlich rechtsver regel richt richtlini sach satz schriftli sech sein selbst sicher sicherhei sofer solch soll sonstig sozial spätesten steh steht stell sätz tatsach tatsächli technisch teil teilweis tritt träg tätigkeit umfang umständ unberührt unio unmittelb unterlag unterlieg unternehm unterrich unverzügl verbrauch vereinbar verfahr verfahren verfüg vergleich verhandl verhältni verlang vermögens verordn verpflich versicher vertrag vertret verwaltun verwend veröffent vollstrec vollständ vorausset vorlieg vorschrif weg weggefall weis weiter welch wesentlic wirk wirksam wirtschaf woch word wurd während würd zahl zeitpunkt zeitraum zugrund zulässig zusammenh zustimm zuständig zusätzlic zweck zwisch änder öffentlic übermitte übermittl übersteig übertrag übrig'.split(' '));
+  const stems = t => new Set((t.match(/[A-Za-zÄÖÜäöüß]{5,}/g) || []).filter(w => !/(?:gesetz|ordnung|buch)(?:e?s|e)?$/i.test(w)).map(w => w.toLowerCase().replace(/ß/g, 'ss').replace(/(ungen|ung|es|en|er|em|e|s|n)$/, '').slice(0, 9)).filter(w => !COMMON.has(w)));
   async function settle(as) {
     const toOwn = !!as[0]._own, cited = /Abs|Satz|Sätze|N[ru]/;
     if (toOwn && !as.some(a => cited.test(a.textContent))) return; // hier zählt nur das erste Indiz
     const ctx = stems(as[0]._grp.t);
     let own = 0, alien = 0, A = 0, B = 0;
     for (const a of as) {
+      if (!toOwn && a.getAttribute('href') === a._cand) { alien++; continue; } // im eigenen Gesetz nicht vorhanden: spricht auch beim Rest der Kette für das fremde
       const o = await normData(toOwn ? a._own : a.getAttribute('href')), f = await normData(toOwn ? a.getAttribute('href') : a._cand);
-      if (!o || !f || !f.abs.length) return;
+      if (!f || !f.abs.length || (toOwn && !o)) return;
+      if (!o || !o.abs.length || /^\(?(?:weggefallen|aufgehoben)/.test(o.abs[0])) { if (toOwn) return; alien++; continue; }
       if (cited.test(a.textContent)) {
         const x = refTargets(a, artOf(o)).length, y = refTargets(a, artOf(f)).length;
         if (x && !y) own++; else if (y && !x) alien++;
@@ -744,7 +746,7 @@
       A += score(o); B += score(f);
     }
     if (toOwn) { if (own && !alien) as.forEach(a => a.setAttribute('href', a._own)); return; }
-    if (parseInt(as[as.length - 1].getAttribute('href').split('__').pop(), 10) === as[0]._grp.base) B += 2; // "§ 93 Absatz 7 in Verbindung mit § 93b der Abgabenordnung"
+    if (as[0]._grp.base && parseInt(as[as.length - 1]._cand.split('__').pop(), 10) === as[0]._grp.base) B += 2; // "§ 93 Absatz 7 in Verbindung mit § 93b der Abgabenordnung"
     if (!own && (alien || (B >= 1 && B >= 2 * A))) as.forEach(a => a.setAttribute('href', a._cand));
   }
   function tidyRefs(root, slug) {
@@ -773,7 +775,7 @@
         if (files.has(f) && (await known404(a.getAttribute('href')))) { a.setAttribute('href', a._own); a._own = null; }
       }
       const groups = new Map();
-      for (const a of all) if (a._grp && a.parentNode && (a._own ? files.has(a._own.split('/').pop()) : a._cand && a.getAttribute('href').startsWith('/' + slug + '/'))) { if (!groups.has(a._grp)) groups.set(a._grp, []); groups.get(a._grp).push(a); }
+      for (const a of all) if (a._grp && a.parentNode && (a._own ? files.has(a._own.split('/').pop()) : a._cand)) { if (!groups.has(a._grp)) groups.set(a._grp, []); groups.get(a._grp).push(a); }
       for (const g of groups.values()) await settle(g);
     }).catch(() => { /* Links bleiben */ });
   }
