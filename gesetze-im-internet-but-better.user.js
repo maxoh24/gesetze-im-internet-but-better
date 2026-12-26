@@ -740,7 +740,19 @@
   // Ein Absatz kann mehrere Aufzählungen haben (§ 9 Abs. 4a EStG: nach Satz 3 und nach Satz 8). "Satz 3 Nummer 1" meint die von Satz 3;
   // ohne Satzangabe zählt die Aufzählung, in der der Verweis steht, sonst die nächste davor, sonst die erste passende.
   function nrTargets(absEl, ref, isLit) {
-    const find = root => pick([...root.querySelectorAll('dd[data-nr]')].filter(x => !isLit(x)), 'nr', ref.dataset.inr);
+    // Unterpunkte können dieselben Zahlen tragen wie die Nummern des Absatzes (§ 6 Abs. 1 EStG): gemeint ist die oberste Ebene,
+    // außer der Verweis steht ohne Absatz- und Satzangabe selbst in einer solchen Unterliste
+    const find = root => {
+      const dds = [...root.querySelectorAll('dd[data-nr]')].filter(x => !isLit(x));
+      if (!ref.dataset.iabs && !ref.dataset.isatz && root.contains(ref)) {
+        for (let d = ref.closest('dd'); d; d = d.parentElement.closest('dd')) {
+          const own = pick(dds.filter(x => x.parentElement === d.parentElement), 'nr', ref.dataset.inr);
+          if (own.length) return own;
+        }
+      }
+      const top = pick(dds.filter(x => !x.parentElement.closest('dd')), 'nr', ref.dataset.inr);
+      return top.length ? top : pick(dds, 'nr', ref.dataset.inr);
+    };
     const lists = [...absEl.children].filter(x => x.tagName === 'DL').map(dl => {
       let p = dl.previousElementSibling;
       while (p && !p.classList.contains('gx-sen')) p = p.previousElementSibling;
