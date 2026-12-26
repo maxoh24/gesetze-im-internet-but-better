@@ -1665,6 +1665,31 @@
   const cache = new Map();
   let pop = null, popTimer = null, hideTimer = null;
 
+  // Text eines Absatzes für die Vorschau: Aufzählungen und Sätze durch Leerzeichen getrennt, ohne Satzziffern
+  function flatText(node) {
+    const c = node.cloneNode(true);
+    c.querySelectorAll('sup.Rec, .gx-s, .gx-rec').forEach(x => x.replaceWith(' '));
+    c.querySelectorAll('dt, dd, tr, td, th, pre, br').forEach(x => { x.before(' '); x.after(' '); });
+    return sentGaps(c.textContent.replace(/\s+/g, ' ').trim());
+  }
+  const PMAX = 700;
+  // Langer Absatz, und die zitierte Stelle läge hinter dem Ende der Vorschau: dort beginnen ("(1) … 5. Personen, die …")
+  function excerpt(s, a, data) {
+    if (s.length <= PMAX) return s;
+    let at = 0;
+    try {
+      if (/Satz|Sätze|S\.|N[ru]|Buchst|Halbs/.test(a.textContent)) {
+        if (!data.art) { data.art = el('div', { class: 'gx-art', 'data-file': data.N.file }); data.art.append(...data.N.abs.map(n => renderAbsatz(n, { slug: data.N.slug, file: data.N.file }))); }
+        const t = refTargets(a, data.art).find(x => !x.classList.contains('gx-abs') && s.startsWith(flatText(x.closest('.gx-abs')).slice(0, 30)));
+        const key = t && flatText(t);
+        const i = key ? s.indexOf(key.slice(0, 60)) : -1;
+        if (i >= 0 && i + Math.min(key.length, 300) > PMAX) at = i;
+        if (at && t.tagName === 'DD' && t.previousElementSibling) { const nr = t.previousElementSibling.textContent.trim() + ' '; if (s.slice(at - nr.length, at) === nr) at -= nr.length; }
+      }
+    } catch (e) { /* dann der Anfang */ }
+    const num = at ? (s.match(/^\(\d+[a-z]?\)\s*/) || [''])[0] + '… ' : '';
+    return num + s.slice(at, at + PMAX) + (at + PMAX < s.length ? ' …' : '');
+  }
   async function preview(a) {
     const url = a._sref ? a.getAttribute('href') : await resolveUrl(new URL(a.getAttribute('href'), location.href).pathname);
     if (url.includes('#')) return; // Stelle in der Gesamtausgabe: keine Vorschau, Klick führt hin
@@ -1672,8 +1697,8 @@
       const N = parseNorm(doc, url);
       if (!N) return null;
       const t = (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '');
-      const abs = N.abs.map(n => n.textContent.replace(/\s+/g, ' ').trim()).filter(s => s && s !== '*)');
-      return { t, abs };
+      const abs = N.abs.map(flatText).filter(s => s && s !== '*)');
+      return { t, abs, N };
     }).catch(() => null));
     const data = a._sref || await cache.get(url);
     if (!data || !a.matches(':hover')) return;
@@ -1694,7 +1719,7 @@
     closePop();
     pop = el('div', { class: 'gx-pop', role: 'dialog' },
       el('div', { class: 'gx-pop-t', text: data.t }),
-      ...shown.map(s => el('p', { text: s.length > 700 ? s.slice(0, 700) + ' …' : s })),
+      ...shown.map(s => el('p', { text: a._sref ? s : excerpt(s, a, data) })),
       data.abs.length > shown.length ? el('p', { class: 'gx-pop-more', text: '…' }) : null,
       el('div', { class: 'gx-pop-acts' },
         el('button', { type: 'button', class: 'gx-pop-side', text: 'Hier öffnen', onclick: here }),
