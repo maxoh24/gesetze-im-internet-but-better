@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.9
+// @version      1.5.10
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.10', neu: [] },
     { v: '1.5.9', neu: [] },
     { v: '1.5.8', neu: [] },
     { v: '1.5.7', neu: [] },
@@ -305,8 +306,9 @@
     names.forEach(([c, sl]) => { if (!count.has(c)) count.set(c, new Set()); count.get(c).add(sl); });
     const GENERIC = /^(?:Verordnung|Gesetz|Bekanntmachung|Anordnung|Erlass|Satzung|Vereinbarung|Abkommen|Vertrag|Richtlinie|Beschluss|Übereinkommen|Protokoll|Verwaltungsvorschrift|Allgemeine Verwaltungsvorschrift|Geschäftsordnung|Ordnung|Statut)$/i;
     const forms = new Map();
+    const fix = new Map(names.slice(list.length)); // von Hand zugeordnete Kurztitel gehen vor (es gibt zwei Umwandlungssteuergesetze)
     for (const [c, sl] of names) {
-      if (count.get(c).size > 1 || c.length < 6 || GENERIC.test(c)) continue; // mehrdeutige oder allgemeine Titel überspringen
+      if ((count.get(c).size > 1 && fix.get(c) !== sl) || c.length < 6 || GENERIC.test(c)) continue; // mehrdeutige oder allgemeine Titel überspringen
       for (const f of inflect(c)) {
         const k = f.slice(0, 4);
         if (!forms.has(k)) forms.set(k, []);
