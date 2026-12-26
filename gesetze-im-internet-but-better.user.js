@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.7
+// @version      1.5.8
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.8', neu: [] },
     { v: '1.5.7', neu: [] },
     { v: '1.5.6', neu: [] },
     { v: '1.5.5', neu: [] },
@@ -694,14 +695,18 @@
   function internalRefs0(text, ctx, after) {
     const f = document.createDocumentFragment();
     if (!text) return f;
-    let last = 0, m;
+    let last = 0, m, carry = '';
     IREF.lastIndex = 0;
     while ((m = IREF.exec(text))) {
       // "Absatz 1 des § 5" oder "Satz 1 der Verordnung" zeigt woanders hin
       if (/^\s+(?:des|der|dieser Verordnung)\s+(?:§|Art|[A-ZÄÖÜ])/.test(text.slice(m.index + m[0].length) + (after || ''))) continue;
       const abs = spec(m[1]), satz = spec(m[2] || m[5]), nr = spec(m[3] || m[6] || m[8]), lit = spec(m[4] || m[7] || m[9] || m[10]);
-      f.append(text.slice(last, m.index));
-      f.append(el('span', { class: 'gx-iref', 'data-iabs': abs, 'data-isatz': satz, 'data-inr': nr, 'data-ilit': lit, 'data-cabs': ctx.abs || '', text: m[0] }));
+      // "Absatz 4a Satz 3 sowie Satz 5": der Absatz gilt in der Aufzählung weiter
+      const gap = text.slice(last, m.index);
+      if (abs) carry = /[,-]/.test(abs) ? '' : abs;
+      else if (!(last && carry && /^\s*(?:,|,?\s*(?:und|oder|sowie)|zur)\s*$/.test(gap))) carry = '';
+      f.append(gap);
+      f.append(el('span', { class: 'gx-iref', 'data-iabs': abs || carry, 'data-isatz': satz, 'data-inr': nr, 'data-ilit': lit, 'data-cabs': ctx.abs || '', text: m[0] }));
       last = m.index + m[0].length;
     }
     f.append(text.slice(last));
@@ -724,8 +729,34 @@
   }
 
   // Beim Darüberfahren die gemeinte Stelle derselben Norm einfärben
-  function irefTargets(ref) {
-    const art = ref.closest('.gx-art');
+  // Ein Absatz kann mehrere Aufzählungen haben (§ 9 Abs. 4a EStG: nach Satz 3 und nach Satz 8). "Satz 3 Nummer 1" meint die von Satz 3;
+  // ohne Satzangabe zählt die Aufzählung, in der der Verweis steht, sonst die nächste davor, sonst die erste passende.
+  function nrTargets(absEl, ref, isLit) {
+    const find = root => pick([...root.querySelectorAll('dd[data-nr]')].filter(x => !isLit(x)), 'nr', ref.dataset.inr);
+    const lists = [...absEl.children].filter(x => x.tagName === 'DL').map(dl => {
+      let p = dl.previousElementSibling;
+      while (p && !p.classList.contains('gx-sen')) p = p.previousElementSibling;
+      return { dl, satz: p ? p.dataset.satz : '1', hit: find(dl) };
+    });
+    if (lists.length < 2) return find(absEl);
+    if (ref.dataset.isatz) {
+      const own = pick(lists.map(l => ({ dataset: { satz: l.satz }, l })), 'satz', ref.dataset.isatz).flatMap(x => x.l.hit);
+      if (own.length) return own;
+    }
+    const max = Math.max(...lists.map(l => l.hit.length));
+    const good = lists.filter(l => l.hit.length && l.hit.length === max);
+    if (!good.length) return [];
+    if (absEl.contains(ref)) {
+      const inside = good.find(l => l.dl.contains(ref));
+      if (inside) return inside.hit;
+      const before = good.filter(l => l.dl.compareDocumentPosition(ref) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (before.length) return before[before.length - 1].hit;
+    }
+    return good[0].hit;
+  }
+
+  function irefTargets(ref, art) {
+    art = art || ref.closest('.gx-art');
     if (!art) return [];
     const all = [...art.querySelectorAll('.gx-abs')];
     let absEls = ref.dataset.iabs ? pick(all, 'abs', ref.dataset.iabs) : all.filter(e => (e.dataset.abs || '') === (ref.dataset.cabs || ''));
@@ -736,7 +767,7 @@
     const lits = (dds, sp) => dds.flatMap(e => pick([...e.querySelectorAll('dd[data-nr]')].filter(x => x.parentElement.closest('dd') === e), 'nr', sp));
     const isLit = e => /^[a-z]+$/.test(e.dataset.nr || '');
     if (ref.dataset.inr) {
-      const nrs = absEls.flatMap(e => pick([...e.querySelectorAll('dd[data-nr]')].filter(x => !isLit(x)), 'nr', ref.dataset.inr));
+      const nrs = absEls.flatMap(e => nrTargets(e, ref, isLit));
       return ref.dataset.ilit ? lits(nrs, ref.dataset.ilit) : nrs;
     }
     if (ref.dataset.ilit) {
@@ -768,6 +799,38 @@
   // Eng gefasst, damit "e.V.", "z.B." oder "NRW.Bank" unberührt bleiben.
   const SENT_GAP = /([a-zäöüß]{3}\)?[.!?])(?=[A-ZÄÖÜ][a-zäöüß]{2})/g;
   function sentGaps(t) { return t.replace(SENT_GAP, '$1 '); }
+
+  // Stelle kurz hervorheben; ein neuer Sprung löst den alten ab
+  let flashT = null, flashed = [];
+  function flash(els) {
+    clearTimeout(flashT); flashed.forEach(x => x.classList.remove('gx-flash'));
+    flashed = els;
+    els.forEach(x => { void x.offsetWidth; x.classList.add('gx-flash'); });
+    flashT = setTimeout(() => els.forEach(x => x.classList.remove('gx-flash')), 3200);
+  }
+
+  // Rückpfeil neben die Norm setzen; ist der Rand schmal, rückt er näher heran
+  function placeBack(back, art, top) {
+    const main = art.closest('.gx-main');
+    back.style.top = top + 'px';
+    if (main) back.style.left = Math.max(-36, main.getBoundingClientRect().left + 6 - art.getBoundingClientRect().left) + 'px';
+    art.append(back);
+  }
+
+  // Verweis auf eine Stelle einer anderen Norm ("326 Abs. 5 Satz 1"): die gemeinten Elemente in deren Text
+  function refTargets(a, art) {
+    if (a._def) {
+      const abs = [...art.querySelectorAll('.gx-abs')].find(e => !a._def.abs || e.dataset.abs === a._def.abs);
+      if (!abs) return [];
+      const inn = [...abs.querySelectorAll('.gx-sen, dd')].filter(x => x.textContent.includes(a._def.term)); // innerste Stelle mit der Definition
+      const par = inn.filter(x => x.textContent.replace(/\s+/g, ' ').match(/\([^()]*\)/g) && x.textContent.replace(/\s+/g, ' ').match(/\([^()]*\)/g).some(k => k.includes(a._def.term)));
+      return [par[par.length - 1] || abs];
+    }
+    if (a.classList.contains('gx-sref')) return [];
+    const rest = a.textContent.replace(/\s+/g, ' ').replace(/^\s*\d+[a-z]?\s*/, '').replace(/\bNrn?\./g, 'Nummer').replace(/\bS\.\s?(?=\d)/g, 'Satz ');
+    if (!rest) return [];
+    return [...new Set([...internalRefs0(rest, { abs: '' }).querySelectorAll('.gx-iref')].flatMap(r => irefTargets(r, art)))];
+  }
 
   // § und Nummer nie trennen
   function nbsp(t) { return sentGaps(t).replace(/(§§?|Art\.|Artikeln|Artikels|Artikel)\s+(?=\d)/g, '$1\u00a0'); }
@@ -1203,9 +1266,7 @@
     const M = defMatcher(out, true);
     if (M) for (const t of texts) {
       const hit = new Set();
-      M.re.lastIndex = 0;
-      let m;
-      while ((m = M.re.exec(t))) { const d = M.map.get(m[0].replace(/\s+/g, ' ')); if (d) hit.add(d); }
+      M.each(t, (i, x, d) => hit.add(d));
       hit.forEach(d => d.n++);
     }
     return out;
@@ -1250,8 +1311,35 @@
       for (const f of termForms(d.term)) if (!map.has(f)) map.set(f, d);
     }
     if (!map.size) return null;
+    // Wort für Wort nachschlagen statt einer riesigen Oder-Liste (EStG: 0,05 statt 2,8 Sekunden)
+    const WORD = /[A-Za-zÄÖÜäöüß0-9-]+/g;
+    const byFirst = new Map();
+    let plain = true;
+    for (const f of map.keys()) {
+      const w = f.split(' ');
+      if (!w.every(x => /^[A-Za-zÄÖÜäöüß0-9-]+$/.test(x))) { plain = false; break; }
+      if (!byFirst.has(w[0])) byFirst.set(w[0], []);
+      byFirst.get(w[0]).push({ f, w });
+    }
+    if (plain) {
+      byFirst.forEach(l => l.sort((a, b) => b.f.length - a.f.length));
+      const each = (t, cb) => {
+        const tk = [...t.matchAll(WORD)];
+        for (let i = 0; i < tk.length; i++) {
+          const l = byFirst.get(tk[i][0]);
+          if (!l) continue;
+          const hit = l.find(({ w }) => w.every((x, k) => tk[i + k] && tk[i + k][0] === x && (!k || /^\s+$/.test(t.slice(tk[i + k - 1].index + tk[i + k - 1][0].length, tk[i + k].index)))));
+          if (!hit) continue;
+          const z = tk[i + hit.w.length - 1];
+          cb(tk[i].index, t.slice(tk[i].index, z.index + z[0].length), map.get(hit.f));
+          i += hit.w.length - 1;
+        }
+      };
+      return { each, map };
+    }
     const alts = [...map.keys()].sort((a, b) => b.length - a.length).map(f => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
-    return { re: new RegExp('(?<![A-Za-zÄÖÜäöüß0-9-])(?:' + alts.join('|') + ')(?![A-Za-zÄÖÜäöüß0-9-])', 'g'), map };
+    const re = new RegExp('(?<![A-Za-zÄÖÜäöüß0-9-])(?:' + alts.join('|') + ')(?![A-Za-zÄÖÜäöüß0-9-])', 'g');
+    return { map, each: (t, cb) => { re.lastIndex = 0; let m; while ((m = re.exec(t))) { const d = map.get(m[0].replace(/\s+/g, ' ')); if (d) cb(m.index, m[0], d); } } };
   }
 
   // Erstes Vorkommen je Absatz markieren; in der definierenden Norm selbst nicht
@@ -1278,20 +1366,18 @@
         const scope = n.parentElement.closest('.gx-abs') || art;
         if (!usedBy.has(scope)) usedBy.set(scope, new Set());
         const used = usedBy.get(scope);
-        M.re.lastIndex = 0;
-        let m;
-        while ((m = M.re.exec(n.data))) {
-          const d = M.map.get(m[0].replace(/\s+/g, ' '));
-          if (!d || used.has(d) || d.file === art.dataset.file) continue;
+        M.each(n.data, (i, x, d) => {
+          if (used.has(d) || d.file === art.dataset.file) return;
           used.add(d);
-          hits.push([m.index, m[0], d]);
-        }
+          hits.push([i, x, d]);
+        });
         if (!hits.length) continue;
         const f = document.createDocumentFragment();
         let last = 0;
         for (const [i, t, d] of hits) {
           f.append(n.data.slice(last, i));
           const a = el('a', { href: '/' + slug + '/' + d.file, class: 'gx-ref gx-def', text: t });
+          a._def = d;
           a._sref = { t: d.term + ' – ' + d.bez.replace(/^Art\s+/, 'Art. ') + (d.abs ? ' Abs. ' + d.abs : '') + ' ' + abbr, abs: [d.sent] };
           f.append(a);
           last = i + t.length;
@@ -1372,7 +1458,7 @@
 
     // "Hier öffnen" = in der Spalte, in der der Verweis steht; "daneben" = in der anderen Spalte
     const inRight = !!(viewB && viewB.root.contains(a));
-    const here = () => { closePop(); if (inRight) viewB.load(url); else navMain(url); };
+    const here = () => { const v = inRight ? viewB : viewA; closePop(); if (v) v.jump = v.jumpFrom(a); if (inRight) viewB.load(url); else navMain(url); };
     const side = () => { closePop(); if (inRight) navMain(url); else openSplit(url); };
     const sideLabel = inRight ? 'Links daneben öffnen' : (viewB ? 'Rechts daneben öffnen' : 'Daneben öffnen');
 
@@ -1684,7 +1770,7 @@
         if (a.classList.contains('gx-off')) return;
         closePop();
         const href = a.getAttribute('href');
-        if (href && href !== '#') resolveUrl(new URL(href, location.origin + (v.url || '/')).pathname).then(u => v.load(u));
+        if (href && href !== '#') { const j = v.jumpFrom(a); resolveUrl(new URL(href, location.origin + (v.url || '/')).pathname).then(u => { v.jump = j; v.load(u); }); }
       });
     }
     v.root.append(el('div', { class: 'gx-vbody' }, v.nav, v.col));
@@ -1761,8 +1847,52 @@
       });
     };
 
+    // Sprung über einen Verweis (Abschnitts- und Gesamtansicht): Ziel hervorheben, daneben bleibt ein Knopf zurück zum Verweis
+    v.jumpFrom = a => {
+      const art = a.matches('.gx-ref') && a.closest('.gx-art');
+      if (!art || !v.N || MODE(v) === 'norm') return null;
+      const file = art.dataset.file, b = v.lastJump;
+      return { a, from: { url: '/' + v.N.slug + '/' + file, i: [...art.querySelectorAll('a.gx-ref')].indexOf(a), text: a.textContent, name: art.dataset.bez + ' ' + (art.dataset.law || '') },
+        prev: b && b.to === '/' + v.N.slug + '/' + file ? b : null };
+    };
+    v.arrive = j => {
+      const art = v.article;
+      if (art._n && v.fill) v.fill(art);
+      const run = () => {
+        if (v.article !== art) return;
+        let els;
+        if (j.ret) {
+          const refs = [...art.querySelectorAll('a.gx-ref')], r = refs[j.from.i];
+          els = [r && r.textContent === j.from.text ? r : refs.find(x => x.textContent === j.from.text)].filter(Boolean);
+        } else els = refTargets(j.a, art);
+        v.focus = els[0] || null;
+        v.userScrolled = false; v.toCurrent();
+        if (els.length) flash(els);
+        const rec = j.ret ? j.prev : j; // nach dem Rückweg gilt wieder der Sprung davor
+        v.root.querySelectorAll('.gx-back-x').forEach(b => b.remove());
+        v.lastJump = rec;
+        if (!rec) return;
+        rec.to = v.url;
+        const first = j.ret ? refTargets(rec.a, art)[0] : els[0];
+        const org = rec.from.url.split('/')[1] === v.N.slug && v.stream.querySelector('[data-file="' + rec.from.url.split('/').pop() + '"]');
+        const label = 'Zurück zum Verweis in ' + rec.from.name;
+        const back = el('button', { class: 'gx-back gx-back-x', type: 'button', title: label, 'aria-label': label,
+          text: !org || org === art ? '←' : org.compareDocumentPosition(art) & Node.DOCUMENT_POSITION_FOLLOWING ? '↑' : '↓', onclick: ev => {
+            ev.stopPropagation(); back.remove();
+            v.jump = { ret: true, from: rec.from, prev: rec.prev };
+            v.go(rec.from.url);
+          } });
+        placeBack(back, art, first ? first.getBoundingClientRect().top - art.getBoundingClientRect().top : 14);
+      };
+      // Nachbarnormen der Abschnittsansicht laden noch: kurz warten
+      let n = 0;
+      const wait = () => { if (v.article !== art) return; if (!art.querySelector('.gx-loading') || n++ > 60) run(); else setTimeout(wait, 100); };
+      wait();
+    };
+
     // Norm laden und anzeigen (Hauptansicht: aus der Seite selbst)
     v.load = async (url, doc, force) => {
+      const jump = v.jump; v.jump = null;
       const q = v.pendingQ; v.pendingQ = null;
       // Norm steht schon in der angezeigten Abschnittsansicht: nur dorthin springen
       const file = url.split('/').pop();
@@ -1775,10 +1905,11 @@
         if (isMain) document.title = sib.dataset.title || document.title;
         else sessionStorage.setItem('gx-pane', url);
         v.userScrolled = false; v.toCurrent();
+        if (jump) v.arrive(jump);
         if (MODE(v) === 'gesetz' && v.syncToc) v.syncToc(file);
         return;
       }
-      v.syncToc = null; v.stepNorm = null;
+      v.syncToc = null; v.stepNorm = null; v.fill = null;
       const id = ++v.loadId;
       v.userScrolled = false;
       await lawIndex(); // Gesamtverzeichnis (aus dem Speicher sofort da)
@@ -1809,6 +1940,7 @@
       if (q) { v.focus = markQuery(v.article, q) || v.focus; v.toCurrent(); }
       markDefs(v.article, N.slug, N.lawAbbr);
       if (v.focus) v.toCurrent();
+      if (jump) v.arrive(jump);
       v.setTargets(N.prev, N.next);
       v.crumb.textContent = N.lawAbbr;
       v.groupLabel.textContent = '';
@@ -2010,6 +2142,7 @@
       ph.replaceWith(el('div', { class: 'gx-text' }, ...abs.map(x => renderAbsatz(x, ctx))));
       markDefs(sec, N.slug, N.lawAbbr);
     };
+    v.fill = sec => { io.unobserve(sec); fill(sec); };
     let art = null;
     for (const n of doc.querySelectorAll('.jnnorm')) {
       const be = n.querySelector('.jnenbez');
@@ -2141,20 +2274,24 @@
       hl = irefTargets(r);
       hl.forEach(x => x.classList.add('gx-hl'));
     });
+    document.body.addEventListener('mouseover', e => {
+      const a = e.target.closest && e.target.closest('.gx-art a.gx-ref');
+      const v = a && [viewA, viewB].find(x => x && x.root.contains(a));
+      if (!v || !v.N || MODE(v) === 'norm') return;
+      const [slug, file] = new URL(a.getAttribute('href'), location.href).pathname.split('/').filter(Boolean);
+      const sec = slug === v.N.slug && file && v.stream.querySelector('[data-file="' + file + '"]');
+      if (!sec || sec.querySelector('.gx-loading')) return;
+      hl.forEach(x => x.classList.remove('gx-hl'));
+      hl = refTargets(a, sec);
+      hl.forEach(x => x.classList.add('gx-hl'));
+    });
     document.body.addEventListener('mouseout', e => {
-      const r = e.target.closest && e.target.closest('.gx-iref');
+      const r = e.target.closest && e.target.closest('.gx-iref, a.gx-ref');
       if (!r) return;
       hl.forEach(x => x.classList.remove('gx-hl'));
       hl = [];
     });
     // Klick: zur gemeinten Stelle springen; dort bleibt ein Knopf, der zum Verweis zurückführt
-    let flashT = null, flashed = [];
-    const flash = els => {
-      clearTimeout(flashT); flashed.forEach(x => x.classList.remove('gx-flash')); // ein neuer Sprung löst den alten ab
-      flashed = els;
-      els.forEach(x => { void x.offsetWidth; x.classList.add('gx-flash'); });
-      flashT = setTimeout(() => els.forEach(x => x.classList.remove('gx-flash')), 3200);
-    };
     document.body.addEventListener('click', e => {
       const r = e.target.closest && e.target.closest('.gx-iref');
       if (!r) return;
@@ -2162,15 +2299,14 @@
       const art = r.closest('.gx-art');
       if (!t.length || !art || t.some(x => x.contains(r))) return;
       e.preventDefault();
-      document.querySelectorAll('.gx-back').forEach(b => b.remove());
+      document.querySelectorAll('.gx-back:not(.gx-back-x)').forEach(b => b.remove());
       const first = t[0];
       const up = r.getBoundingClientRect().top < first.getBoundingClientRect().top;
       const back = el('button', { class: 'gx-back', type: 'button', title: 'Zurück zum Verweis', 'aria-label': 'Zurück zum Verweis', text: up ? '↑' : '↓', onclick: ev => {
         ev.stopPropagation(); back.remove();
         r.scrollIntoView({ block: 'center', behavior: 'smooth' }); flash([r]);
       } });
-      back.style.top = (first.getBoundingClientRect().top - art.getBoundingClientRect().top) + 'px';
-      art.append(back);
+      placeBack(back, art, first.getBoundingClientRect().top - art.getBoundingClientRect().top);
       first.scrollIntoView({ block: 'center', behavior: 'smooth' });
       flash(t);
     });
@@ -2201,7 +2337,7 @@
       // Normlinks in der Hauptansicht ohne Neuladen öffnen (⌘/Strg/⇧ behalten ihr übliches Verhalten)
       if (viewA.root.contains(a) && a !== viewA.lawEl && !e.metaKey && !e.ctrlKey && !e.shiftKey && a.getAttribute('href') && a.getAttribute('href') !== '#') {
         const u = new URL(a.getAttribute('href'), location.href);
-        if (u.host === location.host && NORM_RE.test(u.pathname) && !u.hash) { e.preventDefault(); closePop(); navMain(u.pathname); }
+        if (u.host === location.host && NORM_RE.test(u.pathname) && !u.hash) { e.preventDefault(); closePop(); viewA.jump = viewA.jumpFrom(a); navMain(u.pathname); }
       }
     });
 
@@ -2910,7 +3046,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-abs{margin:0;text-align:left;text-wrap:pretty}
 .gx-tn{font-size:11px;color:var(--faint)}
 .gx-iref{text-decoration:underline dotted;text-decoration-color:var(--ul);text-underline-offset:3px;cursor:pointer}
-.gx-art{position:relative}.gx-back{position:absolute;left:-44px;width:30px;height:30px;border-radius:50%;border:1px solid var(--fieldline);background:var(--page);color:var(--link);font:600 15px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px var(--shadow);padding:0}.gx-back:hover{background:var(--hl)}
+.gx-art{position:relative}.gx-sib:has(.gx-back){content-visibility:visible}.gx-back{position:absolute;left:-36px;width:30px;height:30px;border-radius:50%;border:1px solid var(--fieldline);background:var(--page);color:var(--link);font:600 15px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px var(--shadow);padding:0}.gx-back:hover{background:var(--hl)}
 .gx-iref,.gx-def{text-decoration-thickness:1.5px!important}
 .gx-iref:hover{text-decoration-style:solid}
 .gx-cite .gx-art .gx-s,.gx-cite .gx-art .gx-num,.gx-cite .gx-complex dt{cursor:copy}

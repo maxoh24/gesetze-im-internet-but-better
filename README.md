@@ -17,7 +17,7 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 #### Bessere Funktionalität
 - **Verlinkte §§.** Verweise auf Paragraphen sind nun verlinkt, einschließlich Absatz, Satz, Nummer usw. und auch in andere Gesetze.
 - **Vorschau.** Beim Hovern mit der Maus über einen Verweis erscheint eine absatzgenaue Vorschau der Norm, auf die verwiesen wird.
-- **Interne Verweise.** Beim Hovern über Verweise innerhalb einer Norm wird die entsprechende Stelle / werden die entsprechenden Stellen farbig hervorgehoben. Ein Klick springt zur Stelle; der Pfeil-Knopf daneben führt zurück zum Verweis.
+- **Interne Verweise.** Beim Hovern über Verweise innerhalb einer Norm wird die entsprechende Stelle / werden die entsprechenden Stellen farbig hervorgehoben. Ein Klick springt zur Stelle; der Pfeil-Knopf daneben führt zurück zum Verweis. In der Abschnitts- und Gesamtansicht gilt das auch für Verweise auf andere Normen.
 - **(optional) Verlinkte Legaldefinitionen.** In den Einstellungen können verlinkte Legaldefinitionen an-/ausgeschaltet werden. Standard: Aus. Sehr häufige Grundbegriffe (zB Anspruch, Erbe, Abtretung) lassen sich gesondert einblenden.
 - **(optional) Punktgenaue Normzitate.** Ist die Option in den Einstellungen aktiviert, kopiert ein Klick auf eine Absatz-, Satz- oder Listennummer die genaue Fundstelle, zB `§ 356 Abs. 5 Nr. 2 lit. b BGB`. Kopiert man anschließend den Link aus der Adresszeile und ruft ihn später wieder auf, wird die ausgewählte Stelle für einen kurzen Moment farblich hervorgehoben, um das Auffinden zu erleichtern.  
 

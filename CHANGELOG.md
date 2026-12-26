@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.5.8 (26.12.2026)
+- Abschnitts- und Gesamtansicht: Auch nach dem Klick auf einen Verweis zu einer anderen Norm ist die gemeinte Stelle (Absatz, Satz, Nummer usw.) hervorgehoben. Ein Pfeil daneben führt zurück zum Verweis.
+- Steht die andere Norm schon auf der Seite, ist die Stelle bereits beim Hovern markiert.
+- Gesetze mit vielen Definitionen (zB EStG, SGB V) öffnen deutlich schneller.
+
+**Fehlerbehebungen**
+- Hat ein Absatz mehrere Aufzählungen (zB § 9 Abs. 4a EStG), wird nur noch die Nummer der gemeinten Aufzählung hervorgehoben.
+- Der Pfeil zurück zum Verweis war in der Abschnitts- und Gesamtansicht teilweise nicht sichtbar.
+
 ## 1.5.7 (26.12.2026)
 - Nach dem Klick auf einen internen Verweis bleibt die Stelle doppelt so lange hervorgehoben.
 
