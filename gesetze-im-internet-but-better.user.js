@@ -809,6 +809,14 @@
     flashT = setTimeout(() => els.forEach(x => x.classList.remove('gx-flash')), 3200);
   }
 
+  // Rückpfeil neben die Norm setzen; ist der Rand schmal, rückt er näher heran
+  function placeBack(back, art, top) {
+    const main = art.closest('.gx-main');
+    back.style.top = top + 'px';
+    if (main) back.style.left = Math.max(-36, main.getBoundingClientRect().left + 6 - art.getBoundingClientRect().left) + 'px';
+    art.append(back);
+  }
+
   // Verweis auf eine Stelle einer anderen Norm ("326 Abs. 5 Satz 1"): die gemeinten Elemente in deren Text
   function refTargets(a, art) {
     if (a._def) {
@@ -1874,8 +1882,7 @@
             v.jump = { ret: true, from: rec.from, prev: rec.prev };
             v.go(rec.from.url);
           } });
-        back.style.top = (first ? first.getBoundingClientRect().top - art.getBoundingClientRect().top : 14) + 'px';
-        art.append(back);
+        placeBack(back, art, first ? first.getBoundingClientRect().top - art.getBoundingClientRect().top : 14);
       };
       // Nachbarnormen der Abschnittsansicht laden noch: kurz warten
       let n = 0;
@@ -2299,8 +2306,7 @@
         ev.stopPropagation(); back.remove();
         r.scrollIntoView({ block: 'center', behavior: 'smooth' }); flash([r]);
       } });
-      back.style.top = (first.getBoundingClientRect().top - art.getBoundingClientRect().top) + 'px';
-      art.append(back);
+      placeBack(back, art, first.getBoundingClientRect().top - art.getBoundingClientRect().top);
       first.scrollIntoView({ block: 'center', behavior: 'smooth' });
       flash(t);
     });
