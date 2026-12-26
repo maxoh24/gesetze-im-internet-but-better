@@ -988,7 +988,15 @@
   }
 
   function irefTargets(ref, art) {
-    const hs = ref.dataset.ihs;
+    const hs = ref.dataset.ihs, many = ref.dataset.iabs || '';
+    // "Absatz 2, 3 und 6 Satz 2": Satz 2 gehört nur zu Absatz 6, die übrigen sind ganz gemeint
+    if (/[,-]/.test(many) && (hs || ref.dataset.isatz || ref.dataset.inr || ref.dataset.ilit)) {
+      const box = art || ref.closest('.gx-art'), last = many.split(/[,-]/).pop();
+      const els = box ? pick([...box.querySelectorAll('.gx-abs')], 'abs', many) : [];
+      if (!els.some(e => e.dataset.abs === last)) return els;
+      ref.dataset.iabs = last;
+      try { return [...els.filter(e => e.dataset.abs !== last), ...irefTargets(ref, art)]; } finally { ref.dataset.iabs = many; }
+    }
     if (hs && !ref.dataset.iabs && !ref.dataset.isatz && !ref.dataset.inr && !ref.dataset.ilit) { // "im ersten Halbsatz" desselben Satzes
       const own = ref.closest('.gx-isen') || ref.closest('dd') || ref.closest('.gx-sen');
       if (!own) return [];
