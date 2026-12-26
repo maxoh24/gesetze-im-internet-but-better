@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.5.11 (26.12.2026)
+- Mehrdeutige Ketten: Nennt ein Satz erst am Ende ein anderes Gesetz („nach den §§ 9 und 10 oder nach Maßgabe des § 18 des Umweltauditgesetzes“), prüft das Skript, zu welchem Gesetz die ersten Paragraphen gehören. Es vergleicht dazu, ob es die zitierte Stelle dort gibt und ob die Norm inhaltlich passt.
+- Vorschau: Werden mehrere Absätze zitiert („§ 439 Absatz 2, 3 und 6 Satz 2“), erscheinen bis zu drei davon. Bisher war es nur der erste.
+
+**Fehlerbehebung**
+- „Absatz 2, 3 und 6 Satz 2“: „Satz 2“ gehört nur zu Abs. 6. Abs. 2 und 3 werden jetzt ganz hervorgehoben.
+
 ## 1.5.10 (26.12.2026)
 Ergebnis einer Prüfung von 172 Gesetzen (rund 22.800 Normen).
 
