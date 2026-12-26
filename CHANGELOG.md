@@ -1,5 +1,22 @@
 # Änderungen
 
+## 1.5.10 (26.12.2026)
+Ergebnis einer Prüfung von 172 Gesetzen (rund 22.800 Normen).
+
+- Verweise auf rund 180 weitere Gesetze und Verordnungen werden mit ihrem Kurztitel erkannt (zB Infektionsschutzgesetz, Geldwäschegesetz, Umwandlungssteuergesetz).
+- Vorschau: Bei langen Absätzen beginnt sie an der zitierten Stelle, zB bei „§ 53 Absatz 1 Satz 1 Nummer 5 StPO“ mit Nr. 5. Bisher war die Stelle dort oft abgeschnitten.
+- „§ 226 Absatz 1 in Verbindung mit Absatz 2“: Auch der zweite Teil ist verlinkt und führt zu § 226.
+
+**Fehlerbehebungen**
+- Satzzählung: Sätze, die mit „§“ beginnen („§ 22a Absatz 2 gilt entsprechend.“), werden als eigener Satz gezählt. Abkürzungen wie „a. D.“ und „48. Lebensjahr“ trennen keinen Satz mehr.
+- Sozialgesetzbücher: „§ 28p des Vierten Buches“ führt in das SGB IV und nicht mehr in das Gesetz, in dem der Verweis steht.
+- Verweise auf das SGB X und die Handelsregisterverordnung führten auf eine nicht vorhandene Seite.
+- Kataloge wie § 100a StPO: Verweise unter „aus dem Betäubungsmittelgesetz:“ führen in dieses Gesetz.
+- „des § 14 oder des § 17 des Körperschaftsteuergesetzes“: Beide Verweise führen in das KStG.
+- „Satz 1“ innerhalb einer Nummer mit mehreren Sätzen meint den Satz dieser Nummer.
+- Paragraphen mit zwei Buchstaben (zB § 53ck KWG) werden verlinkt.
+- Verweise, die ins Leere führen würden, bleiben Text.
+
 ## 1.5.9 (26.12.2026)
 - Halbsätze: Verweise wie „Satz 1 zweiter Halbsatz“ oder „Nr. 2 Halbsatz 2“ heben nur noch den genannten Halbsatz hervor, auch „im ersten Halbsatz“ innerhalb desselben Satzes. Lässt sich der Halbsatz nicht eindeutig bestimmen, wird die ganze Stelle hervorgehoben.
 - Verweise auf einen Satz innerhalb einer Nummer (zB „§ 6 Absatz 1 Nummer 4 Satz 2“ EStG) führen genau zu diesem Satz, soweit die Sätze dort amtlich nummeriert sind.
