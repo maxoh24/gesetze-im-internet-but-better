@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.8
+// @version      1.5.9
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.9', neu: [] },
     { v: '1.5.8', neu: [] },
     { v: '1.5.7', neu: [] },
     { v: '1.5.6', neu: [] },
@@ -410,14 +411,14 @@
       const items = [];
       let state = 'norm', lastNorm = null, absJust = false, prev = null, lastDigit = 0;
       // Zusätze zur Norm: Absatz, Satz, Nummer, Buchstabe(n), „zweiter Halbsatz“, „erste Alternative“, „ff.“ …
-      const tok = /^(\s*)(\d+[a-z]?\b|ff?\.|Abs\.|Absatz(?:es)?\b|Absätzen?\b|Unterabsatz\b|Unterabs\.|Satz(?:es)?\b|Sätzen?\b|S\.|Nrn?\.|Nummern?\b|(?:Doppelb|B)uchst(?:aben?\b|\.)|(?:erste|zweite|dritte|vierte)[rnsm]?(?=\s+(?:Halbs|Alternative|Alt\.|Variante|Var\.|Unterabs|Fall\b))|Halbsatz(?:es)?\b|Halbs\.|Hs\.|Alternativen?\b|Alt\.|Varianten?\b|Var\.|Fall\b|bis\b|und\b|oder\b|sowie\b|,)/;
+      const tok = /^(\s*)(\d\.(?=\s+(?:Halbs|Teils))|\d+[a-z]?\b|ff?\.|Abs\.|Absatz(?:es)?\b|Absätzen?\b|Unterabsatz\b|Unterabs\.|Satz(?:es)?\b|Sätzen?\b|S\.|Nrn?\.|Nummern?\b|(?:Doppelb|B)uchst(?:aben?\b|\.)|(?:erste|zweite|dritte|vierte|letzte)[rnsm]?(?=\s+(?:(?:(?:und|oder)\s+\S+\s+)?(?:Halbs|Teils)|Alternative|Alt\.|Variante|Var\.|Unterabs|Fall\b))|(?:Halb|Teil)satz(?:es)?\b|Halbs\.|Hs\.|Alternativen?\b|Alt\.|Varianten?\b|Var\.|Fall\b|bis\b|und\b|oder\b|sowie\b|,)/;
       const letter = /^(\s*)([a-z]|([a-z])\3)\b(?!\.\s?[a-zA-Z]\.)/;
       const isConn = w => /^(bis|und|oder|sowie|,)$/.test(w);
       let t;
       while ((t = (state === 'let' && letter.exec(text.slice(pos))) || tok.exec(text.slice(pos)))) {
         const word = t[2];
         const wStart = pos + t[1].length;
-        const conn = isConn(word), digit = /^\d/.test(word);
+        const conn = isConn(word), digit = /^\d+[a-z]?$/.test(word);
         if (/^ff?\.$/.test(word) && !(state === 'norm' && /^\d/.test(prev || ''))) break;
         // „§ 218 und Absatz 4 Satz 2“: Qualifier direkt nach Konjunktion, obwohl die Norm noch keinen hatte → neuer (interner) Verweis
         if (!digit && !conn && isConn(prev || '') && lastNorm && !lastNorm.q) break;
@@ -547,11 +548,18 @@
   const LT = '(?:[a-z]|aa|bb|cc|dd|ee|ff|gg|hh|ii|jj|kk|ll|mm|nn)\\b';
   const LL = '(' + LT + '(?:\\s*(?:,|und|oder|bis)\\s*' + LT + ')*)';
   const LIT = '(?:\\s+(?:Buchstabe|Buchstaben|Buchst\\.)\\s+' + LL + ')?';
-  const IREF = new RegExp('\\b(?:(?:Absatz|Absatzes|Absätze|Absätzen|Abs\\.)\\s+' + NL +
+  // "zweiter Halbsatz", "Halbsatz 2", "2. Halbsatz", "letzter Halbsatz", "erster oder zweiter Halbsatz"
+  const HW = '(?:Halbsatz(?:es)?|Halbs\\.|Hs\\.|Teilsatz(?:es)?)', HO = '(?:(?:erst|zweit|dritt|viert|letzt)e[rnsm]?|\\d\\.)';
+  const HX = '(?:' + HO + '(?:\\s+(?:und|oder)\\s+' + HO + ')?\\s+' + HW + '|' + HW + '\\s+\\d\\b)';
+  const IREF = new RegExp('\\b(?:(?:(?:Absatz|Absatzes|Absätze|Absätzen|Abs\\.)\\s+' + NL +
     '(?:\\s+(?:Satz|Satzes|Sätze|Sätzen|S\\.)\\s+' + NL + ')?(?:\\s+(?:Nummer|Nummern|Nr\\.)\\s+' + NL + LIT + ')?' +
     '|(?:Satz|Satzes|Sätze|Sätzen)\\s+' + NL + '(?:\\s+(?:Nummer|Nummern|Nr\\.)\\s+' + NL + LIT + ')?' +
     '|(?:Nummer|Nummern)\\s+' + NL + LIT +
-    '|(?:Buchstabe|Buchstaben|Buchst\\.)\\s+' + LL + ')', 'g');
+    '|(?:Buchstabe|Buchstaben|Buchst\\.)\\s+' + LL + ')' +
+    '(?:\\s+(?:Satz|Satzes|Sätze|Sätzen|S\\.)\\s+(?<ns>\\d+(?:\\s*(?:,|und|oder|bis)\\s*\\d+\\b)*))?(?:\\s+(?<hs>' + HX + '))?' +
+    '|(?<=\\b(?:im|des|dem|vom|der|den)\\s)(?<own>' + HX + '))', 'g');
+  const HSTART = new RegExp('^' + HX); // "§ 53e Halbsatz 1"
+  const hsNums = t => [...(t || '').matchAll(/erst|zweit|dritt|viert|letzt|\d/g)].map(x => ({ erst: '1', zweit: '2', dritt: '3', viert: '4', letzt: 'z' })[x[0]] || x[0]).join(',');
   // "3, 5 und 7" → "3,5,7"; "3 bis 7" → "3-7"
   const spec = list => !list ? '' : list.split(/\s*(?:,|\bund\b|\boder\b)\s*/).filter(Boolean)
     .map(x => x.replace(/\s*\bbis\b\s*/, '-')).join(',');
@@ -706,7 +714,7 @@
       if (abs) carry = /[,-]/.test(abs) ? '' : abs;
       else if (!(last && carry && /^\s*(?:,|,?\s*(?:und|oder|sowie)|zur)\s*$/.test(gap))) carry = '';
       f.append(gap);
-      f.append(el('span', { class: 'gx-iref', 'data-iabs': abs || carry, 'data-isatz': satz, 'data-inr': nr, 'data-ilit': lit, 'data-cabs': ctx.abs || '', text: m[0] }));
+      f.append(el('span', { class: 'gx-iref', 'data-iabs': abs || carry, 'data-isatz': satz, 'data-inr': nr, 'data-ilit': lit, 'data-cabs': ctx.abs || '', 'data-ins': spec(m.groups.ns), 'data-ihs': hsNums(m.groups.hs || m.groups.own), text: m[0] }));
       last = m.index + m[0].length;
     }
     f.append(text.slice(last));
@@ -755,7 +763,87 @@
     return good[0].hit;
   }
 
+  // Halbsätze: Teile eines Satzes (oder einer Nummer) zwischen Strichpunkten außerhalb von Klammern. Sie werden erst markiert, wenn ein Verweis sie braucht.
+  const HALVES = new WeakMap();
+  function halves(unit) {
+    if (HALVES.has(unit[0])) return HALVES.get(unit[0]);
+    const parts = [[]];
+    let depth = 0, span = null;
+    const put = n => { if (!span) { span = el('span', { class: 'gx-hs' }); n.before(span); parts[parts.length - 1].push(span); } span.append(n); };
+    const next = () => { span = null; parts.push([]); };
+    const walk = node => {
+      span = null;
+      for (const n of [...node.childNodes]) {
+        if (n.nodeType === 3) {
+          let rest = n;
+          for (let i = 0; i < rest.data.length; i++) {
+            const c = rest.data[i];
+            if (c === '(') depth++; else if (c === ')') depth = Math.max(0, depth - 1);
+            else if (c === ';' && !depth) {
+              const tail = rest.splitText(i + 1);
+              put(rest); next();
+              const ws = tail.data.match(/^\s*/)[0].length;
+              rest = ws ? tail.splitText(ws) : tail;
+              i = -1;
+            }
+          }
+          if (rest.data.trim() || span) put(rest);
+        } else if (n.nodeType !== 1) continue;
+        else if (/^(DL|TABLE|PRE)$/.test(n.tagName)) { parts[parts.length - 1].push(n); span = null; if (/;\s*$/.test(n.textContent)) next(); }
+        else if (/^(DIV|P)$/.test(n.tagName) || n.matches('.gx-isen')) { walk(n); span = null; }
+        else put(n);
+      }
+      span = null;
+    };
+    unit.forEach(x => { if (x.tagName === 'DL') { parts[parts.length - 1].push(x); if (/;\s*$/.test(x.textContent)) next(); } else walk(x); });
+    const res = parts.filter(p => !/^\s*(?:und|oder|sowie|,)?\s*$/.test(p.map(x => x.textContent).join('')));
+    HALVES.set(unit[0], res);
+    return res;
+  }
+  // Satz mit allen seinen Teilen: Text vor und nach einer Aufzählung und die Aufzählung selbst
+  function satzUnit(sen) {
+    const kids = [...sen.parentElement.children], same = kids.filter(x => x.classList.contains('gx-sen') && x.dataset.satz === sen.dataset.satz);
+    const a = kids.indexOf(same[0]);
+    let b = kids.indexOf(same[same.length - 1]);
+    if (!/[.!?]\s*$/.test(kids[b].textContent)) while (kids[b + 1] && kids[b + 1].tagName === 'DL') b++;
+    return kids.slice(a, b + 1).filter(x => x.tagName === 'DL' || x.classList.contains('gx-sen'));
+  }
+  // Ganze Stellen auf den genannten Halbsatz eingrenzen; er gehört zur letzten Angabe ("Absatz 4 und 5 zweiter Halbsatz").
+  // Lässt er sich nicht eindeutig bestimmen, bleibt die ganze Stelle.
+  function cutHalf(els, hs) {
+    if (!hs || !els.length) return els;
+    let x = els[els.length - 1], unit;
+    if (x.tagName === 'DL') { while (x && !x.classList.contains('gx-sen')) x = x.previousElementSibling; if (!x) return els; }
+    if (x.classList.contains('gx-abs')) {
+      const sens = [...x.children].filter(k => k.classList.contains('gx-sen'));
+      if (!sens.length || sens.some(k => k.dataset.satz !== sens[0].dataset.satz)) return els;
+      unit = satzUnit(sens[0]);
+    } else if (x.classList.contains('gx-sen')) unit = satzUnit(x);
+    else {
+      if (x.tagName === 'DD' && [...x.querySelectorAll('.gx-isen')].filter(k => k.closest('dd') === x).length > 1) return els;
+      unit = [x];
+    }
+    const h = halves(unit);
+    const ix = hs.split(',').map(n => n === 'z' ? h.length - 1 : n - 1);
+    if (h.length < 2 || ix.some(i => !h[i])) return els;
+    const drop = new Set([x, ...unit]);
+    return [...els.filter(k => !drop.has(k)), ...ix.flatMap(i => h[i])];
+  }
+
   function irefTargets(ref, art) {
+    const hs = ref.dataset.ihs;
+    if (hs && !ref.dataset.iabs && !ref.dataset.isatz && !ref.dataset.inr && !ref.dataset.ilit) { // "im ersten Halbsatz" desselben Satzes
+      const own = ref.closest('.gx-isen') || ref.closest('dd') || ref.closest('.gx-sen');
+      if (!own) return [];
+      const t = cutHalf([own], hs);
+      return t.length === 1 && t[0] === own ? [] : t;
+    }
+    let t = unitTargets(ref, art);
+    // "Nummer 4 Satz 2": Satz innerhalb der Nummer, soweit dort gezählt wird
+    if (ref.dataset.ins) t = t.flatMap(dd => { const x = dd.tagName === 'DD' ? pick([...dd.querySelectorAll('.gx-isen')].filter(k => k.closest('dd') === dd), 'satz', ref.dataset.ins) : []; return x.length ? x : [dd]; });
+    return cutHalf(t, hs);
+  }
+  function unitTargets(ref, art) {
     art = art || ref.closest('.gx-art');
     if (!art) return [];
     const all = [...art.querySelectorAll('.gx-abs')];
@@ -827,7 +915,7 @@
       return [par[par.length - 1] || abs];
     }
     if (a.classList.contains('gx-sref')) return [];
-    const rest = a.textContent.replace(/\s+/g, ' ').replace(/^\s*\d+[a-z]?\s*/, '').replace(/\bNrn?\./g, 'Nummer').replace(/\bS\.\s?(?=\d)/g, 'Satz ');
+    const rest = a.textContent.replace(/\s+/g, ' ').replace(/^\s*\d+[a-z]?\s*/, '').replace(/\bNrn?\./g, 'Nummer').replace(/\bS\.\s?(?=\d)/g, 'Satz ').replace(HSTART, 'Satz 1 $&');
     if (!rest) return [];
     return [...new Set([...internalRefs0(rest, { abs: '' }).querySelectorAll('.gx-iref')].flatMap(r => irefTargets(r, art)))];
   }
