@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.12
+// @version      1.5.13
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.13', neu: [] },
     { v: '1.5.12', neu: [] },
     { v: '1.5.11', neu: [] },
     { v: '1.5.10', neu: [] },
@@ -53,6 +54,7 @@
   // Gesamtausgabe (alle Normen auf einer Seite): nur ein Knopf zurück in die Einzelansicht
   if (/\/[^/]+\/BJNR[^/]*\.html$/i.test(location.pathname)) {
     const add = () => {
+      if (taken()) return;
       const b = document.createElement('a');
       b.href = '#';
       b.textContent = 'Zur Einzelansicht';
@@ -91,8 +93,8 @@
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
         if (k === 'gx-laws' || k === 'gx-laws2') { localStorage.removeItem(k); continue; }
-        if (/^gx-(defs[123]|toc):/.test(k)) { localStorage.removeItem(k); continue; }
-        if (!/^gx-(toc2|defs4):/.test(k)) continue;
+        if (/^gx-(defs[1-6]|toc):/.test(k)) { localStorage.removeItem(k); continue; }
+        if (!/^gx-(toc2|defs7):/.test(k)) continue;
         const c = JSON.parse(localStorage.getItem(k) || 'null');
         if (!c || now - c.t > 7 * 864e5) localStorage.removeItem(k);
       }
@@ -112,7 +114,15 @@
     }
     return st;
   }
+  // Erweiterung und Tampermonkey-Skript gleichzeitig installiert: Wer zuerst kommt, baut die Seite um
+  function taken() {
+    const h = document.documentElement;
+    if (h.dataset.gxLaeuft) return true;
+    h.dataset.gxLaeuft = '1';
+    return false;
+  }
   function run() {
+    if (taken()) { hide.remove(); return; }
     introState();
     setTimeout(tidyStorage, 3000);
     const lone = !HOME && !document.querySelector('.jnheader') && LONE_RE.test(location.pathname);
@@ -1435,7 +1445,7 @@
     return defMem.get(slug);
   }
   async function loadDefsRaw(slug) {
-    const key = 'gx-defs6:' + slug;
+    const key = 'gx-defs7:' + slug;
     try {
       const c = JSON.parse(localStorage.getItem(key) || 'null');
       if (c && Date.now() - c.t < 7 * 864e5) return c.d;
@@ -1533,6 +1543,8 @@
             if (!t.slice(0, mm.index).replace(/^\(\d+[a-z]?\)\s*/, '').trim()) continue; // Zwischenüberschrift einer Nummer
             const inner = mm[1].trim();
             if (/\d|§|Art\.|Abs\.|BGBl|z\.\s?B\.|vgl\.|siehe|usw|weggefallen|aufgehoben|\/|Satz|Nummer|Absatz/.test(inner)) continue;
+            // Kurztitel einer zitierten Vorschrift, keine Definition: "Verordnung (EU) … (Beweisaufnahme) (ABl. L 405 …"
+            if (/^\s*\((?:ABl|BGBl)/.test(t.slice(mm.index + mm[0].length)) && !/kodex$/i.test(inner)) continue;
             const parts = inner.split(/,\s*|\s+oder\s+/);
             if (parts.some(p => /-$/.test(p.trim()))) continue; // "Finanz-, Investitions- und Personalplanung"
             const [b0, s1] = bounds.find(b => mm.index < b[1]) || [0, t.length];
@@ -1635,6 +1647,8 @@
     return { map, each: (t, cb) => { re.lastIndex = 0; let m; while ((m = re.exec(t))) { const d = map.get(m[0].replace(/\s+/g, ' ')); if (d) cb(m.index, m[0], d); } } };
   }
 
+  // Ausgeschriebene Titel anderer Vorschriften bis zur Fundstelle: "Verordnung (EU) 2020/1783 … über … Beweisaufnahme … (ABl."
+  const TITLE_RE = /(?<![A-Za-zÄÖÜäöüß])(?:Verordnung|(?:Rahmen|Durchführungs)?[Bb]eschluss|Richtlinie|Übereinkommen|Abkommen|Protokoll|Vertrag|Gesetz)(?:e?s|en)?\s+(?:\((?:EU|EG|EWG)|Nr\.|\d|des Rates|des Europ|vom|über|zu[rm]?\s)(?:(?!;|[a-zß)]{2}\. [A-ZÄÖÜ])[\s\S]){0,500}?\((?:ABl|BGBl)/g;
   // Erstes Vorkommen je Absatz markieren; in der definierenden Norm selbst nicht
   async function markDefs(root, slug, abbr) {
     if (store('gx-defs') !== '1') return; // standardmäßig aus
@@ -1659,7 +1673,9 @@
         const scope = n.parentElement.closest('.gx-abs') || art;
         if (!usedBy.has(scope)) usedBy.set(scope, new Set());
         const used = usedBy.get(scope);
+        const titles = [...n.data.matchAll(TITLE_RE)].map(m => [m.index, m.index + m[0].length]);
         M.each(n.data, (i, x, d) => {
+          if (titles.some(([a, b]) => i >= a && i < b)) return;
           if (used.has(d) || d.file === art.dataset.file) return;
           used.add(d);
           hits.push([i, x, d]);
