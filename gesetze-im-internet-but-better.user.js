@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.10
+// @version      1.5.11
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.5.11', neu: [] },
     { v: '1.5.10', neu: [] },
     { v: '1.5.9', neu: [] },
     { v: '1.5.8', neu: [] },
@@ -410,6 +411,7 @@
   }
 
   // ---------- Verweise erkennen ----------
+  const LINKGAP = /^\s*(?:,\s*|(?:und|oder|sowie|auch|jeweils|nach|gemäß|in Verbindung mit|i\.\s?V\.\s?m\.|Maßgabe|in|den|dem|des|der|die|von)\s+)*$/;
   const TAIL = /^,?\s+(?:(?:jeweils|auch)\s+)*(?:in Verbindung mit|i\.\s?V\.\s?m\.|mit Ausnahme(?:\s+(?:von|des|der))?)\s+(?:(?:dem|den|des|der)\s+)?/;
   // Folgt auf "Absatz 1" ein fremder Bezug ("der Verordnung", "des § 5", "der Anlage 2")? "im Fall des Absatzes 1 der Vorstand" ist keiner
   const ALIEN = /(?:gesetz|ordnung|buch|richtlinie|vertrag|übereinkommen|abkommen|satzung|bekanntmachung|regelung|verzeichnis|protokoll|charta|anlage|anhang|tabelle|bemerkung|anmerkung|beschluss|konvention|plan|liste|artikel|abschnitt|kapitel|titel|teil|fassung|statut|verfassung|entscheidung|übersicht|absatz|absätze|satz|sätze|nummer|erlass|leitlinie|norm|standard|muster|delegierten|europäischen|präambel)(?:e?s|en?|er|n)?$/i;
@@ -532,6 +534,15 @@
       // Gibt es die Norm im eigenen Gesetz nicht, ist das nächste genannte Gesetz gemeint ("§ 340 in Verbindung mit § 227 des Strafgesetzbuches")
       r.alt = r.explicit ? (r.slug !== ctx.slug ? r.slug : null) : (next && next.alt) || (ctx.slug === 'bgbeg' ? 'bgb' : null);
     }
+    // Kette ohne eigene Gesetzesangabe vor einem fremden Gesetz ("nach § 48 Absatz 3 in Verbindung mit § 53 des GWB"): beide Gesetze kommen in Frage, settle() entscheidet
+    for (let i = runs.length - 2; i >= 0; i--) {
+      const r = runs[i], next = runs[i + 1], gap = text.slice(r.lawEnd, next.start);
+      if (r.isArt || next.isArt || ART_LAWS.has(ctx.slug) || dflt !== ctx.slug) continue;
+      if (r.own) { r.grp = next.own && next.slug === r.slug ? next.grp : { t: text }; continue; }
+      if (r.explicit || r.slug !== ctx.slug || !LINKGAP.test(gap)) continue;
+      if (next.explicit && next.slug && next.slug !== ctx.slug) { r.cand = next.slug; r.grp = { t: text, base: parseInt(next.items[0].num, 10) }; }
+      else if (next.cand && !/Verbindung|V\./.test(gap)) { r.cand = next.cand; r.grp = next.grp; }
+    }
     // "Artikel 248 §§ 1 bis 12, 13 … und §§ 14 bis 16" oder "Artikel 247 § 12 … in Verbindung mit § 6 … des EGBGB":
     // die Paragraphen gehören zum Artikel, das Gesetz steht am Ende der Kette
     const CONT = /^\s*(?:,|und|oder|sowie|in Verbindung mit|i\.\s?V\.\s?m\.)?\s*$/;
@@ -583,7 +594,8 @@
         const e = r.items.length === 1 ? r.end : it.e;
         frag.append(text.slice(p, it.s));
         const a = el('a', { href: normUrl(slug, it.num, r.isArt, artNum), class: 'gx-ref' + (e - it.s > 24 ? ' gx-long' : ''), 'data-abs': it.abs ? it.abs + (it.absTo ? '-' + it.absTo : '') : '', text: text.slice(it.s, e) });
-        if (r.own && slug !== ctx.slug) a._own = normUrl(ctx.slug, it.num, r.isArt);
+        if (r.own && slug !== ctx.slug) { a._own = normUrl(ctx.slug, it.num, r.isArt); a._grp = r.grp; }
+        if (r.cand && slug === ctx.slug) { a._cand = normUrl(r.cand, it.num, false); a._grp = r.grp; }
         if (slug === ctx.slug && r.alt) a._alt = normUrl(r.alt, it.num, r.isArt);
         frag.append(a);
         lastA = a;
@@ -598,6 +610,8 @@
           frag.append(text.slice(last, t.s));
           const a = el('a', { href: lastA.getAttribute('href'), class: 'gx-ref' + (t.e - t.s > 24 ? ' gx-long' : ''), 'data-abs': t.abs || abs, 'data-cabs': abs, text: text.slice(t.s, t.e) });
           if (lastA._alt) a._alt = lastA._alt;
+          if (lastA._cand) { a._cand = lastA._cand; a._grp = lastA._grp; }
+          if (lastA._own) { a._own = lastA._own; a._grp = lastA._grp; }
           frag.append(a);
           if (t.abs) abs = t.abs;
           last = t.e;
@@ -708,6 +722,31 @@
     return /^in\s+(?:der|seiner|ihrer)\s+(?:am|bis|vor)\b[^;]{0,60}?\bgeltenden Fassung\b/.test(r); // frühere Fassung: der heutige Text wäre irreführend
   }
   // Nach dem Aufbau einer Norm: Verweise ohne Ziel wieder zu Text machen. Lieber kein Verweis als ein falscher.
+  // Welches Gesetz ist bei einer mehrdeutigen Kette gemeint? Zwei Indizien (geprüft an 77 Ketten aus 172 Gesetzen):
+  // 1. Den zitierten Absatz/Satz gibt es nur in einem der beiden Gesetze. 2. Der Satz passt inhaltlich deutlich besser zur fremden Norm.
+  // Sonst bleibt es bei der Zuordnung nach dem Wortlaut.
+  const COMMON = new Set('ablauf absatz abschlus abschnitt absätz abweichen all allgemein ander anforder angab angemesse anlag anordn anspruch ansprüch anteil antrag antragste anwend arbeit arbeitneh artikel aufenthal aufgab aufheb aufsichts ausgeschl ausnahm ausschlie ausüb beantragt beauftrag bedarf begin begründ begründet behörd bekannt berechtig bereit beruf berücksic beschlus beschränk beschwerd beschäfti besonder besteh besteht bestimm bestimmt beteilig beteiligt betrag betrieb betroffen beträgt bezeichne bezug bleib bleibt buch buchstab bundesans bundesmin bundesrat bürgerlic dabei dadurch darauf dat dau den der dess deutsch dezemb dies dritt durchführ durchgefü dürf eigen eingetrag einricht einschlie eintrag einzeln elektroni enthalt entscheid entsprech erbracht erbring erfolg erfolgt erforderl erfüll erfüllt ergibt erhalt erheb erheblich erklär erlass ermittl ermächtig erst erstatt erteil erteilt erwerb europäisc fall fass festgeste feststell find findet folgend forder frist führ geeignet geg gegenstan gegenüb geltend gemacht gemeinsam gemeinsch gemäs genannt genehmig gericht geschäfts gesellsch gesetzbuc gesetzlic gestellt gesundhei gewährlei gewährt geändert gleich grund grundlag grundstüc gründ hab handelt ihn ihr informati inhalt inland innerhalb insbesond insolvenz insoweit interess jahr januar jed jedoch jeweilig kein kost leist leistungs letzt liegt mach massgab massnahm mehrer mindesten mitglied mitglieds mitteil mittel mitzuteil monat möglich müss neu notwendig nutz näher perso person persönlic pflicht prozent prüf rahm recht rechtlich rechtsver regel richt richtlini sach satz schriftli sech sein selbst sicher sicherhei sofer solch soll sonstig sozial spätesten steh steht stell sätz tatsach tatsächli technisch teil teilweis tritt träg tätigkeit umfang umständ unberührt unio unmittelb unterlag unterlieg unternehm unterrich unverzügl verbrauch vereinbar verfahr verfahren verfüg vergleich verhandl verhältni verlang vermögens verordn verpflich versicher vertrag vertret verwaltun verwend veröffent vollstrec vollständ vorausset vorlieg vorschrif weg weggefall weis weiter welch wesentlic wirk wirksam wirtschaf woch word wurd während würd zahl zeitpunkt zeitraum zugrund zulässig zusammenh zustimm zuständig zusätzlic zweck zwisch änder öffentlic übermitte übermittl übersteig übertrag übrig'.split(' '));
+  const stems = t => new Set((t.match(/[A-Za-zÄÖÜäöüß]{5,}/g) || []).map(w => w.toLowerCase().replace(/ß/g, 'ss').replace(/(ungen|ung|es|en|er|em|e|s|n)$/, '').slice(0, 9)).filter(w => !COMMON.has(w)));
+  async function settle(as) {
+    const toOwn = !!as[0]._own, cited = /Abs|Satz|Sätze|N[ru]/;
+    if (toOwn && !as.some(a => cited.test(a.textContent))) return; // hier zählt nur das erste Indiz
+    const ctx = stems(as[0]._grp.t);
+    let own = 0, alien = 0, A = 0, B = 0;
+    for (const a of as) {
+      const o = await normData(toOwn ? a._own : a.getAttribute('href')), f = await normData(toOwn ? a.getAttribute('href') : a._cand);
+      if (!o || !f || !f.abs.length) return;
+      if (cited.test(a.textContent)) {
+        const x = refTargets(a, artOf(o)).length, y = refTargets(a, artOf(f)).length;
+        if (x && !y) own++; else if (y && !x) alien++;
+      }
+      if (a.dataset.cabs != null) continue; // Zusatz zum Verweis davor
+      const score = d => { const T = stems(d.N.tit), X = stems(d.abs.join(' ')); return [...ctx].reduce((n, w) => n + (T.has(w) ? 2.5 : X.has(w) ? 1 : 0), 0); };
+      A += score(o); B += score(f);
+    }
+    if (toOwn) { if (own && !alien) as.forEach(a => a.setAttribute('href', a._own)); return; }
+    if (parseInt(as[as.length - 1].getAttribute('href').split('__').pop(), 10) === as[0]._grp.base) B += 2; // "§ 93 Absatz 7 in Verbindung mit § 93b der Abgabenordnung"
+    if (!own && (alien || (B >= 1 && B >= 2 * A))) as.forEach(a => a.setAttribute('href', a._cand));
+  }
   function tidyRefs(root, slug) {
     root.querySelectorAll('.gx-iref').forEach(r => { if (!irefTargets(r).length) r.replaceWith(...r.childNodes); });
     const all = [...root.querySelectorAll('a.gx-ref:not(.gx-sref):not(.gx-def)')], shared = all.filter(a => a._own);
@@ -731,8 +770,11 @@
       // "§ 397 Absatz 3 und der §§ 185 und 187 des Gerichtsverfassungsgesetzes": § 397 gibt es dort nicht, wohl aber im eigenen Gesetz
       for (const a of shared) {
         const f = a._own.split('/').pop();
-        if (files.has(f) && (await known404(a.getAttribute('href')))) a.setAttribute('href', a._own);
+        if (files.has(f) && (await known404(a.getAttribute('href')))) { a.setAttribute('href', a._own); a._own = null; }
       }
+      const groups = new Map();
+      for (const a of all) if (a._grp && a.parentNode && (a._own ? files.has(a._own.split('/').pop()) : a._cand && a.getAttribute('href').startsWith('/' + slug + '/'))) { if (!groups.has(a._grp)) groups.set(a._grp, []); groups.get(a._grp).push(a); }
+      for (const g of groups.values()) await settle(g);
     }).catch(() => { /* Links bleiben */ });
   }
   // Verweise auf Artikel desselben Gesetzes gegen das Verzeichnis prüfen: "Artikel 57" → "Art 57 und 58"; unbekannte Artikel bleiben Text
@@ -1675,42 +1717,45 @@
     return sentGaps(c.textContent.replace(/\s+/g, ' ').trim());
   }
   const PMAX = 700;
+  function normData(url) {
+    if (!cache.has(url)) cache.set(url, fetchDoc(url).then(doc => {
+      const N = parseNorm(doc, url);
+      if (!N) return null;
+      const nodes = N.abs.filter(n => { const x = flatText(n); return x && x !== '*)'; });
+      return { t: (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : ''), N, nodes, abs: nodes.map(flatText) };
+    }).catch(() => null));
+    return cache.get(url);
+  }
+  function artOf(d) {
+    if (!d.art) { d.art = el('div', { class: 'gx-art', 'data-file': d.N.file }); d.art.append(...d.nodes.map(n => renderAbsatz(n, { slug: d.N.slug, file: d.N.file }))); }
+    return d.art;
+  }
   // Langer Absatz, und die zitierte Stelle läge hinter dem Ende der Vorschau: dort beginnen ("(1) … 5. Personen, die …")
-  function excerpt(s, a, data) {
-    if (s.length <= PMAX) return s;
-    let at = 0;
-    try {
-      if (/Satz|Sätze|S\.|N[ru]|Buchst|Halbs/.test(a.textContent)) {
-        if (!data.art) { data.art = el('div', { class: 'gx-art', 'data-file': data.N.file }); data.art.append(...data.N.abs.map(n => renderAbsatz(n, { slug: data.N.slug, file: data.N.file }))); }
-        const t = refTargets(a, data.art).find(x => !x.classList.contains('gx-abs') && s.startsWith(flatText(x.closest('.gx-abs')).slice(0, 30)));
-        const key = t && flatText(t);
-        const i = key ? s.indexOf(key.slice(0, 60)) : -1;
-        if (i >= 0 && i + Math.min(key.length, 300) > PMAX) at = i;
-        if (at && t.tagName === 'DD' && t.previousElementSibling) { const nr = t.previousElementSibling.textContent.trim() + ' '; if (s.slice(at - nr.length, at) === nr) at -= nr.length; }
-      }
-    } catch (e) { /* dann der Anfang */ }
+  function excerpt(s, t, max) {
+    if (s.length <= max) return s;
+    const key = t ? flatText(t) : '';
+    const i = key ? s.indexOf(key.slice(0, 60)) : -1;
+    let at = i >= 0 && i + Math.min(key.length, 300) > max ? i : 0;
+    if (at && t.tagName === 'DD' && t.previousElementSibling) { const nr = t.previousElementSibling.textContent.trim() + ' '; if (s.slice(at - nr.length, at) === nr) at -= nr.length; }
     const num = at ? (s.match(/^\(\d+[a-z]?\)\s*/) || [''])[0] + '… ' : '';
-    return num + s.slice(at, at + PMAX) + (at + PMAX < s.length ? ' …' : '');
+    return num + s.slice(at, at + max) + (at + max < s.length ? ' …' : '');
+  }
+  // Absätze, die die Vorschau zeigt: alle zitierten ("Absatz 2, 3 und 6 Satz 2"), höchstens drei; ohne Angabe die ersten beiden
+  function previewParts(a, data) {
+    let ts = [];
+    try { ts = refTargets(a, artOf(data)); } catch (e) { /* dann nach der Absatzzahl */ }
+    const kids = data.art ? [...data.art.children] : [], by = new Map();
+    ts.forEach(t => { const k = kids.indexOf(t.classList.contains('gx-abs') ? t : t.closest('.gx-abs')); if (k >= 0 && !by.has(k)) by.set(k, kids[k] === t ? null : t); });
+    if (by.size) { const l = [...by].slice(0, 3); return l.map(([k, t]) => excerpt(data.abs[k], t, l.length > 1 ? 400 : PMAX)); }
+    const from = (a.dataset.abs || '').split('-')[0], i = from ? data.abs.findIndex(x => x.startsWith('(' + from + ')')) : -1;
+    return (i >= 0 ? [data.abs[i]] : data.abs.slice(0, 2)).map(x => excerpt(x, null, PMAX));
   }
   async function preview(a) {
     const url = a._sref ? a.getAttribute('href') : await resolveUrl(new URL(a.getAttribute('href'), location.href).pathname);
     if (url.includes('#')) return; // Stelle in der Gesamtausgabe: keine Vorschau, Klick führt hin
-    if (!a._sref && !cache.has(url)) cache.set(url, fetchDoc(url).then(doc => {
-      const N = parseNorm(doc, url);
-      if (!N) return null;
-      const t = (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '');
-      const abs = N.abs.map(flatText).filter(s => s && s !== '*)');
-      return { t, abs, N };
-    }).catch(() => null));
-    const data = a._sref || await cache.get(url);
+    const data = a._sref || await normData(url);
     if (!data || !a.matches(':hover')) return;
-    const [from, to] = (a.dataset.abs || '').split('-');
-    let idx = 0, count = 2;
-    if (from) {
-      const i = data.abs.findIndex(s => s.startsWith('(' + from + ')'));
-      if (i >= 0) { idx = i; count = to ? Math.min(3, Math.max(1, parseInt(to, 10) - parseInt(from, 10) + 1)) : 1; }
-    }
-    const shown = a._sref ? data.abs.slice(0, 12) : data.abs.slice(idx, idx + count);
+    const shown = a._sref ? data.abs.slice(0, 12) : previewParts(a, data);
 
     // "Hier öffnen" = in der Spalte, in der der Verweis steht; "daneben" = in der anderen Spalte
     const inRight = !!(viewB && viewB.root.contains(a));
@@ -1721,7 +1766,7 @@
     closePop();
     pop = el('div', { class: 'gx-pop', role: 'dialog' },
       el('div', { class: 'gx-pop-t', text: data.t }),
-      ...shown.map(s => el('p', { text: a._sref ? s : excerpt(s, a, data) })),
+      ...shown.map(s => el('p', { text: s })),
       data.abs.length > shown.length ? el('p', { class: 'gx-pop-more', text: '…' }) : null,
       el('div', { class: 'gx-pop-acts' },
         el('button', { type: 'button', class: 'gx-pop-side', text: 'Hier öffnen', onclick: here }),
