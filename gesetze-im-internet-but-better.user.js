@@ -3040,7 +3040,7 @@ a.gx-g:hover{text-decoration:underline}
 .gx-abs{margin:0;text-align:left;text-wrap:pretty}
 .gx-tn{font-size:11px;color:var(--faint)}
 .gx-iref{text-decoration:underline dotted;text-decoration-color:var(--ul);text-underline-offset:3px;cursor:pointer}
-.gx-art{position:relative}.gx-back{position:absolute;left:-44px;width:30px;height:30px;border-radius:50%;border:1px solid var(--fieldline);background:var(--page);color:var(--link);font:600 15px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px var(--shadow);padding:0}.gx-back:hover{background:var(--hl)}
+.gx-art{position:relative}.gx-sib:has(.gx-back){content-visibility:visible}.gx-back{position:absolute;left:-36px;width:30px;height:30px;border-radius:50%;border:1px solid var(--fieldline);background:var(--page);color:var(--link);font:600 15px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px var(--shadow);padding:0}.gx-back:hover{background:var(--hl)}
 .gx-iref,.gx-def{text-decoration-thickness:1.5px!important}
 .gx-iref:hover{text-decoration-style:solid}
 .gx-cite .gx-art .gx-s,.gx-cite .gx-art .gx-num,.gx-cite .gx-complex dt{cursor:copy}
