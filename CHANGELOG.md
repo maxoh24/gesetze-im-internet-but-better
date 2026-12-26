@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.5.12 (26.12.2026)
+- Weitere Gesetze und Verordnungen werden mit ihrem Kurztitel erkannt (zB Produktsicherheitsgesetz, Berufsbildungsgesetz, Makler- und Bauträgerverordnung).
+
+**Fehlerbehebungen**
+- Verweise führten ins falsche Gesetz, wenn der Gesetzesname ohne Artikel („§ 26 Abs. 2 Insolvenzordnung“), klein („§ 12 des eID-Karte-Gesetzes“) oder zweigliedrig („§ 83 des Gerichts- und Notarkostengesetzes“) geschrieben ist.
+- „§ 8 der in § 1 genannten Verordnung“ und Verweise auf unbekannte Änderungsgesetze bleiben Text.
+- Verweise auf Artikel, die auf der Website zusammengefasst sind (zB Art. 279 EGStGB in „Art 18 bis 287“), führen auf die richtige Seite.
+
 ## 1.5.11 (26.12.2026)
 - Mehrdeutige Ketten: Nennt ein Satz erst am Ende ein anderes Gesetz („nach den §§ 9 und 10 oder nach Maßgabe des § 18 des Umweltauditgesetzes“), prüft das Skript, zu welchem Gesetz die ersten Paragraphen gehören. Es vergleicht dazu, ob es die zitierte Stelle dort gibt und ob die Norm inhaltlich passt.
 - Vorschau: Werden mehrere Absätze zitiert („§ 439 Absatz 2, 3 und 6 Satz 2“), erscheinen bis zu drei davon. Bisher war es nur der erste.
