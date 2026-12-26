@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.5.9 (26.12.2026)
+- Halbsätze: Verweise wie „Satz 1 zweiter Halbsatz“ oder „Nr. 2 Halbsatz 2“ heben nur noch den genannten Halbsatz hervor, auch „im ersten Halbsatz“ innerhalb desselben Satzes. Lässt sich der Halbsatz nicht eindeutig bestimmen, wird die ganze Stelle hervorgehoben.
+- Verweise auf einen Satz innerhalb einer Nummer (zB „§ 6 Absatz 1 Nummer 4 Satz 2“ EStG) führen genau zu diesem Satz, soweit die Sätze dort amtlich nummeriert sind.
+
+**Fehlerbehebungen**
+- Tragen Unterpunkte dieselbe Zahl wie eine Nummer des Absatzes (zB § 6 Abs. 1 EStG), wird nur noch die Nummer selbst hervorgehoben.
+
 ## 1.5.8 (26.12.2026)
 - Abschnitts- und Gesamtansicht: Auch nach dem Klick auf einen Verweis zu einer anderen Norm ist die gemeinte Stelle (Absatz, Satz, Nummer usw.) hervorgehoben. Ein Pfeil daneben führt zurück zum Verweis.
 - Steht die andere Norm schon auf der Seite, ist die Stelle bereits beim Hovern markiert.
