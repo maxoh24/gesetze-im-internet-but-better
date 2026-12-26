@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.5.14 (27.12.2026)
+- Die Schriftart Inter ist jetzt im Skript enthalten und wird nicht mehr von Google Fonts geladen. Das Skript ruft damit nur noch Seiten von gesetze-im-internet.de ab.
+
 ## 1.5.13 (26.12.2026)
 
 **Fehlerbehebungen**

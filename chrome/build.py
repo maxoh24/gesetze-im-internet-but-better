@@ -10,10 +10,10 @@ quelle = (WURZEL / 'gesetze-im-internet-but-better.user.js').read_text(encoding=
 version = re.search(r'// @version\s+(\S+)', quelle).group(1)
 code = quelle.split('// ==/UserScript==', 1)[1].strip()
 
-# Schrift aus dem Paket statt von Google Fonts; das CSS steht in einem Template-String
-alt = re.findall(r"@import url\('https://fonts\.googleapis\.com/[^']+'\);", code)
-assert len(alt) == 1, alt
-code = code.replace(alt[0], "@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(\"${chrome.runtime.getURL('fonts/inter.woff2')}\") format('woff2')}")
+# Schrift liegt dem Paket als Datei bei, statt als Text im Skript zu stehen; ebenso ihr Lizenztext
+code, n = re.subn(r"const INTER = 'data:font/woff2;base64,[^']+';", "const INTER = chrome.runtime.getURL('fonts/inter.woff2');", code)
+assert n == 1
+code = code.split('/* Lizenz der eingebauten Schriftart Inter', 1)[0].rstrip()
 assert 'googleapis' not in code
 
 manifest = json.loads((HIER / 'manifest.json').read_text(encoding='utf-8'))
