@@ -3655,7 +3655,7 @@
     let first = null;
     const walk = x => {
       if (x.f) { if (!first) first = x.f; if (isAnl(x.f)) return; }
-      const m = (x.f ? x.x : x.h).match(/^(§§?|Art)\.?\s*(\d+\s?[a-z]*)(?=\s|$)(?:\s+(?:bis|und)\s+(\d+[a-z]*))?/);
+      const m = (x.f ? x.x : x.h).match(/^(§§?|Art)\.?\s*(\d+[a-z]*(?:\s[a-z](?=\s|$))?)(?=\s|$)(?:\s+(?:bis|und)\s+(\d+[a-z]*))?/);
       if (m) (m[1] === 'Art' ? art : par).push(m[2], m[3] || m[2]);
       (x.kids || []).forEach(walk);
     };
@@ -3696,6 +3696,7 @@
       return el('a', { class: 'gx-on' + (/^\(?(?:weggefallen|aufgehoben|gegenstandslos)/i.test(tit) ? ' gx-ogone' : ''), href: base + x.f, style: 'padding-left:' + pad + 'px' }, el('b', { text: nbsp(bez.replace(/^Art\s+/, 'Art. ')) }), el('span', { text: tit }));
     };
     const wide = l => Math.max(...l.map(x => x.length));
+    const fit = b => { if (b) b.style.setProperty('--nw', Math.min(150, Math.max(52, Math.round(wide([...b.children].map(x => x.firstChild.textContent)) * 7.6) + 6)) + 'px'); };
     const draw = (node, into, open0) => {
       let box = null;
       for (const x of node.kids) {
@@ -3704,11 +3705,11 @@
           box.append(normRow(x, node.lev < 0 ? 10 : 32 + node.lev * 26));
           continue;
         }
-        box = null;
+        fit(box); box = null;
         const { first, text } = tocRange(x), lab = x.n ? x.h.replace(/^Art\s+/, 'Art. ') : '';
         const kids = el('div', { class: 'gx-okids' }), idx = heads.length;
         const btn = el('button', { type: 'button', class: 'gx-obtn', onclick: () => set(!isOpen) }, icon('right'),
-          lab ? el('span', { class: 'gx-olab', style: '--lw:var(--lw' + x.lev + ')', text: nbsp(lab) }) : null, el('span', { class: 'gx-oname', text: x.n || x.h }));
+          lab ? el('span', { class: 'gx-olab', style: '--lw:var(--lw' + x.lev + ')', text: nbsp(lab) }) : null, el('span', { class: 'gx-oname', text: (x.n || x.h).replace(/\s*\*+\)?$/, '') }));
         let isOpen = false;
         const set = on => { isOpen = on; row.classList.toggle('gx-oopen', on); btn.setAttribute('aria-expanded', String(on)); if (on) kids.removeAttribute('hidden'); else kids.setAttribute('hidden', 'until-found'); };
         const row = el('div', { class: 'gx-or gx-ol' + Math.min(x.lev, 1), style: 'padding-left:' + (x.lev * 26) + 'px' }, btn,
@@ -3719,6 +3720,7 @@
         draw(x, kids, open0);
         set(saved && saved.o.length > idx ? !!saved.o[idx] : open0(x));
       }
+      fit(box);
     };
     loadToc(lawSlug).then(d => {
       const tree = tocTree(d), norms = d.filter(x => x.f);
@@ -3728,7 +3730,6 @@
       const collect = n => n.kids.forEach(x => { if (x.kids) { if (x.n) (labs[x.lev] = labs[x.lev] || []).push(x.h); collect(x); } });
       collect(tree);
       labs.forEach((l, i) => { if (l) list.style.setProperty('--lw' + i, Math.min(170, Math.round(wide(l) * 7) + 8) + 'px'); });
-      if (norms.length) list.style.setProperty('--nw', Math.min(130, Math.max(52, Math.round(wide(norms.map(x => splitEntry(x.x)[0])) * 7.6) + 8)) + 'px');
       // Seiten außerhalb des Verzeichnisses (Präambel, Eingangsformel, Schlussformel): stehen nur in der alten Ansicht
       const pre = [], post = [];
       let seen = false;
