@@ -11,6 +11,7 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 
 #### Bessere Darstellung
 - **Startseite.** Mit Suche, Favoriten, Verlauf und den wichtigsten Gesetzen im Zivilrecht, Strafrecht und Öffentlichen Recht. Favoriten werden hier hinzugefügt und entfernt; in der Normansicht stehen sie zusammen mit dem Verlauf in der obersten Zeile, sodass ein Klick das Gesetz wechselt. Das „?“ oben rechts startet eine kurze Einführung.
+- **Übersicht.** Jedes Gesetz hat eine Übersichtsseite mit dem Inhaltsverzeichnis zum Auf- und Zuklappen.
 - **Drei Ansichten.** Über der Norm lässt sich umschalten zwischen „Norm“ (nur die aufgerufene Norm), „Abschnitt“ (alle Normen der Gliederungseinheit) und „Gesamt“ (das ganze Gesetz untereinander, direkt an der Stelle der aktuellen Norm; das Inhaltsverzeichnis läuft beim Scrollen mit).
 - Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus (auf Wunsch automatisch wie das System) usw.
 

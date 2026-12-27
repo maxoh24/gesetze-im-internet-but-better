@@ -3641,7 +3641,13 @@
   function tocTree(d) {
     const root = { kids: [], lev: -1 }, stack = [];
     for (const it of d) {
-      if (it.h == null) { (stack[stack.length - 1] || root).kids.push({ f: it.f, x: it.x }); continue; }
+      if (it.h == null) {
+        // "Art 225" nach "Art 224 § 3" (EGBGB) gehört nicht mehr zu Art. 224
+        const ai = /^Art\.?\s*\S/.test(it.x) && !/^Art\.?\s*\S+\s+§/.test(it.x) ? stack.findIndex(s => s.k === '#art') : -1;
+        if (ai >= 0) stack.length = ai;
+        (stack[stack.length - 1] || root).kids.push({ f: it.f, x: it.x });
+        continue;
+      }
       const k = kindOf(it.h);
       if (it.top) stack.length = 0;
       const i = stack.findIndex(s => s.k === k || s.k.toLowerCase() === 'unter' + k.toLowerCase());

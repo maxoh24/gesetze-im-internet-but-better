@@ -1,8 +1,8 @@
 # Datenschutzerklärung
 
-für die Chrome-Erweiterung **Gesetze im Internet (but better)** · Stand: 26.12.2026
+für die Chrome-Erweiterung **Gesetze im Internet (but better)** · Stand: 27.12.2026
 
-**Kurz:** Die Erweiterung läuft vollständig in deinem Browser. Sie übermittelt keine Daten an den Entwickler oder an Dritte. Es gibt kein Tracking, keine Werbung und kein Konto.
+**Kurz:** Die Erweiterung läuft vollständig in deinem Browser. Sie übermittelt keine Daten an den Entwickler oder an Dritte, außer du meldest selbst ein Problem. Es gibt kein Tracking, keine Werbung und kein Konto.
 
 ## Was gespeichert wird
 Alles bleibt auf deinem Gerät:
@@ -16,7 +16,15 @@ Alles bleibt auf deinem Gerät:
 Der Verlauf enthält nur Gesetze, die du auf gesetze-im-internet.de geöffnet hast. Andere Websites sieht die Erweiterung nicht, denn sie ist nur auf gesetze-im-internet.de aktiv.
 
 ## Welche Verbindungen entstehen
-Die Erweiterung ruft ausschließlich Seiten von gesetze-im-internet.de ab, zB für die Vorschau einer Norm oder die Volltextsuche. Dafür gilt die [Datenschutzerklärung der Website](https://www.gesetze-im-internet.de/datenschutz.html). Die Schriftart ist in der Erweiterung enthalten.
+Die Erweiterung ruft nur Seiten von gesetze-im-internet.de ab, zB für die Vorschau einer Norm oder die Volltextsuche. Dafür gilt die [Datenschutzerklärung der Website](https://www.gesetze-im-internet.de/datenschutz.html). Die Schriftart ist in der Erweiterung enthalten.
+
+## Problem melden
+Nur wenn du im Dialog „Was ist das Problem?“ auf „Senden“ klickst, werden Daten übermittelt, und zwar über Google Formulare (Google Ireland Limited) an den Entwickler:
+
+- die Stelle (zB „§ 437 BGB“), die ausgewählten Probleme, dein freiwilliger Hinweis und die Version der Erweiterung
+- technisch bedingt an Google: IP-Adresse, Zeitpunkt und Browserkennung. Der Entwickler sieht davon nur den Zeitpunkt.
+
+Die Meldung wird ohne Cookies gesendet. Sie dient nur dazu, Fehler zu beheben. Bitte schreib keine persönlichen Daten in das Hinweisfeld. Für Google gilt die [Datenschutzerklärung von Google](https://policies.google.com/privacy).
 
 ## Löschen
 - **Verlauf:** auf der Startseite über „Verlauf löschen“
@@ -24,7 +32,7 @@ Die Erweiterung ruft ausschließlich Seiten von gesetze-im-internet.de ab, zB f�
 - **Kopien und Zwischenspeicher:** Websitedaten von gesetze-im-internet.de im Browser löschen
 
 ## Weitergabe
-Daten werden weder verkauft noch weitergegeben noch für andere Zwecke als die genannten Funktionen verwendet.
+Daten werden weder verkauft noch über das oben Genannte hinaus weitergegeben noch für andere Zwecke als die genannten Funktionen verwendet.
 
 ## Kontakt
 [u/Maxoh24 auf Reddit](https://www.reddit.com/user/Maxoh24) oder als [Issue auf GitHub](https://github.com/maxoh24/gesetze-im-internet-but-better/issues)
