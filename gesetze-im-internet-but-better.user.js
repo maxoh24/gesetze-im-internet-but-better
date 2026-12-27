@@ -257,6 +257,8 @@
   // true nur, wenn der Server die Seite ausdrücklich nicht kennt (Netzfehler zählen nicht)
   const known404 = u => { if (!heads.has(u)) heads.set(u, fetch(u, { method: 'HEAD' }).then(r => r.status === 404).catch(() => false)); return heads.get(u); };
   function resolveUrl(url) {
+    const am = url.match(/^\/([^/]+)\/((?:anlage|anhang)[^/#]*\.html)(#.*)?$/i); // EGBGB: "anlage_2.html" heißt dort "art_253anlage_2.html"
+    if (am) return loadToc(am[1]).catch(() => null).then(() => '/' + am[1] + '/' + anlReal(am[1], am[2]) + (am[3] || ''));
     const m = url.match(/^\/([^/]+)\/art_([^_/]+)\.html$/);
     if (!m) return Promise.resolve(url);
     if (!resolved.has(url)) resolved.set(url, (async () => {
@@ -2692,6 +2694,7 @@
 
     // Sprung über einen Verweis (Abschnitts- und Gesamtansicht): Ziel hervorheben, daneben bleibt ein Knopf zurück zum Verweis
     v.jumpFrom = a => {
+      v.aim = a._aref || null;
       const art = a.matches('.gx-ref') && a.closest('.gx-art');
       if (!art || !v.N || MODE(v) === 'norm') return null;
       const file = art.dataset.file, b = v.lastJump;
@@ -2735,7 +2738,8 @@
 
     // Stelle in einer Anlage ("3104") anspringen und hervorheben
     v.toKey = key => {
-      const els = keyTarget(v.article, key);
+      const T = v.aim, els = T && hashOf(T) === '#nr-' + encodeURIComponent(key) ? anlTargets(T, v.article) : keyTarget(v.article, key);
+      v.aim = null;
       if (!els.length) return;
       v.focus = els[0]; v.userScrolled = false; v.toCurrent(); flash(els); if (v.anlSpy) v.anlSpy();
     };
