@@ -92,14 +92,8 @@ Tampermonkey öffnen → „Übersicht“ → beim Skript auf den Papierkorb kli
 #### Absatzgenaue Vorschau
 ![Absatzgenaue Vorschau: § 441 Abs. 3 aus § 326 BGB](screenshots/vorschau.png)
 
-#### Interne Verweise
-![Interner Verweis auf Nummer 2 Buchstabe a und b in § 356 Abs. 5 BGB](screenshots/interne-verweise.png)
-
 #### Parallelansicht
 ![Parallelansicht: § 437 BGB neben § 253 ZPO](screenshots/parallelansicht.png)
-
-#### Volltextsuche
-![Suche nach „nacherfüllung“ im BGB](screenshots/suche.png)
 
 #### Nachtmodus
 ![Nachtmodus: § 323 BGB](screenshots/nachtmodus.png)
