@@ -1030,7 +1030,13 @@
 
   function irefTargets(ref, art) {
     if (ref._aref) return anlTargets(ref._aref, art || ref.closest('.gx-art'), ref);
-    if (!art) art = ref.closest('.gx-ent'); // in Kostenverzeichnissen zählt "Absatz 2" im Eintrag
+    if (!art && ref.closest('.gx-ent')) { // in Kostenverzeichnissen zählt "Absatz 2" oder "Nummer 1" im Eintrag
+      const ent = ref.closest('.gx-ent'), l = irefTargets(ref, ent), n = ref.dataset.inr;
+      if (l.length || !n || ref.dataset.iabs || ref.dataset.isatz) return l;
+      const dds = [...ent.querySelectorAll('dd[data-nr]')].filter(x => !x.closest('.gx-an') && !x.parentElement.closest('dd'));
+      if (dds.length) return pick(dds, 'nr', n);
+      return [...ent.querySelectorAll('.gx-ft:not(.gx-an) .gx-abs')].filter(x => n.split(',').some(k => new RegExp('^\s*' + k + '\.\s').test(x.textContent)));
+    }
     const hs = ref.dataset.ihs, many = ref.dataset.iabs || '';
     // "Absatz 2, 3 und 6 Satz 2": Satz 2 gehört nur zu Absatz 6, die übrigen sind ganz gemeint
     if (/[,-]/.test(many) && (hs || ref.dataset.isatz || ref.dataset.inr || ref.dataset.ilit)) {
@@ -1924,7 +1930,7 @@
   function anlFees(t, st, g, rows, cols, headRows, cap) {
     const tw = g[0][1] ? Math.min(cols - 2, g[0][1].td.colSpan) : 1, f0 = 1 + tw, out = [], k = cols - f0; // Tatbestand kann mehrere Spalten haben
     if (cap) out.push(anlHead(cap, st) || el('div', { class: 'gx-ahx', text: cap }));
-    const label = c => [...new Set(g.slice(0, headRows).map(r => r[c] && r[c].td).filter(Boolean))].map(brText).join(' ');
+    const label = c => nbsp([...new Set(g.slice(0, headRows).map(r => r[c] && r[c].td).filter(Boolean))].map(brText).join(' '));
     const setCols = e => { if (k > 1) e.style.setProperty('--fees', String(k)); return e; };
     out.push(setCols(el('div', { class: 'gx-fh' }, el('span', { text: label(0) }), el('span', { text: label(1) }), ...Array.from({ length: k }, (x, i) => el('span', { class: 'gx-fg', text: label(i + f0) })))));
     let cur = null;
@@ -1939,7 +1945,12 @@
         const h = anlHead(txt, st);
         if (h) { out.push(h); return; }
         const vb = txt.match(/^(?:Allgemeine\s+)?Vorbemerkung(?:\s+([\d.]+\d|\d))?\s*:?/);
-        const bl = anlBlocks(clean(a.td));
+        const kids = clean(a.td);
+        if (vb) { // Überschrift und Text in eine Zeile, außer es folgen Absätze
+          const i = kids.findIndex(n => n.tagName === 'BR'), nx = i > 0 && kids.slice(i + 1).find(n => n.textContent.trim());
+          if (nx && !/^\s*\(\d/.test(nx.textContent)) kids.splice(i, 1);
+        }
+        const bl = anlBlocks(kids);
         if (vb) out.push(el('div', { class: 'gx-ent gx-vb', 'data-key': 'V' + (vb[1] || ''), 'data-vb': vb[1] || '', 'data-path': st.path.join('|') }, ...bl));
         else if (txt.length < 140 && a.td.getAttribute('align') === 'center') out.push(el('div', { class: 'gx-ah gx-ah4', text: txt }));
         else out.push(...bl);
@@ -2074,6 +2085,7 @@
           const n = G.bn || ns[0][0];
           if (nx) each(nx[1], s + m[0].indexOf(nx[1]), [s, e + law.len], mk(n)); else add(s, e + law.len, mk(n)(null));
         }
+      } else if (G.vn && !s && /^\s*:/.test(rest)) { // Überschrift der Vorbemerkung selbst
       } else if (G.cn || G.vn || G.pn) {
         const suf = G.cx || G.vx || G.px, word = suf || '';
         let slug = KV[ctx.slug] ? ctx.slug : null;
@@ -2713,7 +2725,7 @@
     v.toKey = key => {
       const els = keyTarget(v.article, key);
       if (!els.length) return;
-      v.focus = els[0]; v.userScrolled = false; v.toCurrent(); flash(els);
+      v.focus = els[0]; v.userScrolled = false; v.toCurrent(); flash(els); if (v.anlSpy) v.anlSpy();
     };
     // Gliederung und Nummern der geöffneten Anlage unter ihrem Eintrag im Inhaltsverzeichnis; die Zeile der obersten sichtbaren Stelle ist markiert
     v.anlToc = () => {
@@ -2728,7 +2740,7 @@
       const tops = marks.filter(x => x.matches('.gx-ah')).map(x => +x.dataset.lev), min = Math.min(...tops);
       const rows = marks.map(x => {
         const href = base + '#nr-' + encodeURIComponent(x.dataset.key);
-        const go = e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); v.focus = x; v.userScrolled = false; v.toCurrent(); if (isMain) history.replaceState(history.state, '', href); };
+        const go = e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); v.focus = x; v.userScrolled = false; v.toCurrent(); if (v.anlSpy) v.anlSpy(); if (isMain) history.replaceState(history.state, '', href); };
         let r;
         if (x.matches('.gx-ah')) { const lv = 1 + Math.min(2, [...new Set(tops)].filter(t => t < +x.dataset.lev).length); r = el('a', { class: 'gx-g gx-sub gx-l' + (tops.length ? lv : 1), href, text: x.dataset.t, title: x.dataset.t, onclick: go }); }
         else {
@@ -2743,9 +2755,10 @@
       let cur = -1;
       v.anlSpy = () => {
         if (v.article !== art || !art.isConnected) return;
-        const top = v.topY() + 24;
+        const top = v.topY() + 24, f = !v.userScrolled && v.focus && v.focus.closest('.gx-fe, .gx-ah, tr.gx-ent');
         let lo = 0, hi = marks.length - 1;
         while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (marks[mid].getBoundingClientRect().top <= top) lo = mid; else hi = mid - 1; }
+        if (f && marks.includes(f)) lo = marks.indexOf(f);
         if (lo === cur) return;
         if (cur >= 0) rows[cur].classList.remove('gx-cur', 'gx-gcur');
         cur = lo;
@@ -3978,7 +3991,7 @@ div.gx-hl,dd.gx-hl{box-shadow:0 0 0 6px var(--hlt)}
 .gx-img{max-width:100%;height:auto;vertical-align:middle}[data-gx-theme="dark"] .gx-img{background:#fff;border-radius:4px;padding:3px}
 .gx-art .gx-signs .gx-sign{text-align:center;width:190px;color:var(--mute);font-size:12px}.gx-sign .gx-img{display:block;margin:6px auto;max-height:110px}
 tr.gx-flash{box-shadow:none}
-.gx-g.gx-sub{margin-top:10px}.gx-n.gx-sub{padding-left:0}
+.gx-g.gx-sub{margin-top:10px}
 .gx-pop.gx-pop-anl{width:480px}.gx-pop .gx-fe{border:0;padding:0 0 8px;grid-template-columns:minmax(0,1fr) repeat(var(--fees),auto)}.gx-pop .gx-ft{grid-column:1}.gx-pop .gx-an{grid-column:1/-1;font-size:12px}.gx-pop .gx-fg{grid-column:auto!important}
 .gx-pop .gx-abs{margin:0}.gx-pop .gx-complex dl{gap:4px 8px;margin:4px 0}.gx-pop>.gx-abs{margin-bottom:8px}
 .gx-chain{display:grid;gap:7px;margin-bottom:10px}.gx-chain>div{display:grid;grid-template-columns:52px 1fr;gap:8px}.gx-chain b{color:var(--head)}.gx-chain .gx-sub{border-top:1px solid var(--boxline);padding-top:7px}
