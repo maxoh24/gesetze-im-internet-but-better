@@ -5,12 +5,13 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 
 **Es handelt sich weiterhin um die Website gesetze-im-internet.de! Das Skript ändert nur, wie sie im Browser dargestellt wird!**
 
-> **Neu in 1.5:** Eine Startseite mit Suche, Favoriten und Verlauf, eine aufgeräumte Leiste, eine eigene Suche auf jeder Seite der Parallelansicht und eine kurze Einführung über das „?“. Alle Änderungen: [CHANGELOG](CHANGELOG.md)
+> **Neu in 1.7:** Eine Übersichtsseite für jedes Gesetz, ein Fähnchen an jeder Norm zum Melden von Fehlern und ein Feedback-Knopf. Alle Änderungen: [CHANGELOG](CHANGELOG.md)
 
 ## Features
 
 #### Bessere Darstellung
 - **Startseite.** Mit Suche, Favoriten, Verlauf und den wichtigsten Gesetzen im Zivilrecht, Strafrecht und Öffentlichen Recht. Favoriten werden hier hinzugefügt und entfernt; in der Normansicht stehen sie zusammen mit dem Verlauf in der obersten Zeile, sodass ein Klick das Gesetz wechselt. Das „?“ oben rechts startet eine kurze Einführung.
+- **Übersicht.** Jedes Gesetz hat eine Übersichtsseite mit dem Inhaltsverzeichnis zum Auf- und Zuklappen.
 - **Drei Ansichten.** Über der Norm lässt sich umschalten zwischen „Norm“ (nur die aufgerufene Norm), „Abschnitt“ (alle Normen der Gliederungseinheit) und „Gesamt“ (das ganze Gesetz untereinander, direkt an der Stelle der aktuellen Norm; das Inhaltsverzeichnis läuft beim Scrollen mit).
 - Größere Schrift, angenehme Zeilenbreite, Satznummern, Nachtmodus (auf Wunsch automatisch wie das System) usw.
 
@@ -45,7 +46,7 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 | `Esc` | Suche oder Vorschau schließen |
 
 #### Einstellungen
-Über das Zahnrad oben rechts können diverse Einstellungen vorgenommen werden. Über den Schalter **„Neue Ansicht“** kann jederzeit zwischen der originalen Darstellung von gesetze-im-internet.de und der Darstellung mittels Skript umgeschaltet werden.
+Über das Zahnrad oben rechts können diverse Einstellungen vorgenommen werden. Über den Schalter **„Neues Design“** kann jederzeit zwischen der originalen Darstellung von gesetze-im-internet.de und der Darstellung mittels Skript umgeschaltet werden.
 
 ## Installation in drei Schritten
 
@@ -63,7 +64,7 @@ Getestet mit Chrome und Tampermonkey.
 
 **3. Skript installieren.** [Diesen Link](https://raw.githubusercontent.com/maxoh24/gesetze-im-internet-but-better/main/gesetze-im-internet-but-better.user.js) öffnen und im Fenster von Tampermonkey auf „Installieren“ klicken. Fertig! Updates kommen automatisch über Tampermonkey.
 
-Beim nächsten Aufruf einer Norm siehst du die neue Ansicht. Sofort testen: [§ 433 BGB](https://www.gesetze-im-internet.de/bgb/__433.html)
+Beim nächsten Aufruf einer Norm siehst du das neue Design. Sofort testen: [§ 433 BGB](https://www.gesetze-im-internet.de/bgb/__433.html)
 
 ---
 
@@ -73,7 +74,7 @@ Beim nächsten Aufruf einer Norm siehst du die neue Ansicht. Sofort testen: [§ 
 - Fehler, Wünsche und Anregungen gerne als [Issue auf GitHub](https://github.com/maxoh24/gesetze-im-internet-but-better/issues) oder per PN an [u/Maxoh24](https://www.reddit.com/user/Maxoh24) schicken. 
 
 #### Datenschutz
-Das Skript läuft vollständig in deinem Browser. Es ruft ausschließlich Seiten von gesetze-im-internet.de ab und speichert Einstellungen, Favoriten, die zuletzt geöffneten Gesetze und Zwischenergebnisse (Inhaltsverzeichnisse, Gesetzesverzeichnis, Definitionen) lokal. Einstellungen und Favoriten liegen in Tampermonkey, der Rest in den Websitedaten des Browsers. Es erhebt keine Daten, es gibt kein Tracking und keine Weitergabe an Dritte. Beim Installieren und bei der automatischen Update-Prüfung lädt Tampermonkey das Skript von GitHub; dafür gelten die [Datenschutzbestimmungen von GitHub](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement).
+Das Skript läuft vollständig in deinem Browser. Es ruft nur Seiten von gesetze-im-internet.de ab und speichert Einstellungen, Favoriten, die zuletzt geöffneten Gesetze und Zwischenergebnisse (Inhaltsverzeichnisse, Gesetzesverzeichnis, Definitionen) lokal. Einstellungen und Favoriten liegen in Tampermonkey, der Rest in den Websitedaten des Browsers. Es erhebt keine Daten, es gibt kein Tracking und keine Weitergabe an Dritte. Einzige Ausnahme: Wenn du über das Fähnchen ein Problem meldest oder oben über „Feedback“ schreibst, geht deine Nachricht über Google Formulare an mich (Einzelheiten in der [Datenschutzerklärung](DATENSCHUTZ.md)). Beim Installieren und bei der automatischen Update-Prüfung lädt Tampermonkey das Skript von GitHub; dafür gelten die [Datenschutzbestimmungen von GitHub](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement).
 
 #### Deinstallieren
 Tampermonkey öffnen → „Übersicht“ → beim Skript auf den Papierkorb klicken. Die Seite sieht danach wieder aus wie vorher.

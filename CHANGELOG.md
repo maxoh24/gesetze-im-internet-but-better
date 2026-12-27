@@ -1,5 +1,17 @@
 # Änderungen
 
+## 1.7.0 (27.12.2026)
+- **Übersichtsseite für jedes Gesetz** (zB gesetze-im-internet.de/bgb/): das Inhaltsverzeichnis zum Auf- und Zuklappen, mit Suche und den Downloads als PDF, XML und EPUB. Aufgeklappte Abschnitte bleiben beim Zurückkehren offen, und die Suche des Browsers (Strg+F) klappt sie von selbst auf.
+- Ein Klick auf ein Gesetz (Startseite, Favoriten, Verlauf, Suche) öffnet jetzt diese Übersicht statt der ersten Norm. In der Parallelansicht öffnet sich weiterhin die erste Norm.
+- **Problem melden:** über das Fähnchen an jeder Norm.
+- **Feedback:** über den Knopf oben in der Leiste, für allgemeine Probleme, Wünsche und Ideen.
+- Der Schalter oben rechts heißt jetzt „Neues Design“ bzw. „Altes Design“.
+- Die Einführung über „?“ erklärt auch das Melden von Fehlern und den Feedback-Knopf.
+
+**Fehlerbehebungen**
+- Die Gliederung einiger Gesetze war zu tief verschachtelt (zB EStG „a)“ bis „h)“, KWG „5a.“ bis „5e.“, Abschnitt IVa GG).
+- In der Einführung öffnet „/“ jetzt die Suche.
+
 ## 1.6.0 (27.12.2026)
 - **Anlagen und Anhänge** erscheinen in der neuen Ansicht, zB Kostenverzeichnis (GKG), Vergütungsverzeichnis (RVG), Verkehrszeichen (StVO), Anhang 1 der 4. BImSchV und das Muster für die Widerrufsbelehrung (EGBGB). Sie stehen im Inhaltsverzeichnis; lange Anlagen mit ihrer eigenen Gliederung.
 - **Verweise auf Anlagen** sind verlinkt und haben eine Vorschau, zB „Absatz 2 der Anmerkung zu Nummer 2300 des Vergütungsverzeichnisses“, „Nummer 7.8 der Anlage 1 zum UVPG“ oder „Zeichen 325.1“ (mit Bild).
