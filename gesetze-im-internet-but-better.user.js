@@ -135,7 +135,7 @@
     return false;
   }
   function run() {
-    if (taken() || (OVER && !document.querySelector('a[href^="BJNR"]'))) { hide.remove(); return; }
+    if (taken() || (OVER && !document.querySelector('a[href^="BJNR"], a[href^="DDNR"]'))) { hide.remove(); return; }
     introState();
     setTimeout(tidyStorage, 3000);
     const lone = !PLAIN && !document.querySelector('.jnheader') && LONE_RE.test(location.pathname);
@@ -1788,11 +1788,14 @@
   }
 
   function kindOf(label) {
+    if (/^[CL]\.$/.test(label)) return '#alpha';
+    if (/^[a-z]{1,2}\)$/.test(label)) return '#low'; // "a)", "b)" (EStG)
+    if (/^Art\.?\s/.test(label)) return '#art';
     if (/^[IVXLC]+(?:\s?[a-z])?\.?$/.test(label)) return '#roman'; // auch "IV a." (GG)
     if (/^\d+(?:\s?[a-z])?\.?$/.test(label)) return '#arab';
     if (/^[A-Z]\.$/.test(label)) return '#alpha';
     const m = label.match(/(Unterabschnitt|Abschnitt|Untertitel|Titel|Unterkapitel|Kapitel|Unterabteilung|Abteilung|Buch|Teil)/);
-    return m ? m[1] : label;
+    return m ? m[1] : '#frei'; // bloße Zwischenüberschrift ("Geldstrafe", § 40 StGB)
   }
 
   // ---------- Anlagen und Anhänge ----------
@@ -3702,7 +3705,7 @@
       for (const x of node.kids) {
         if (x.f) {
           if (!box) into.append(box = el('div', { class: 'gx-ons' }));
-          box.append(normRow(x, node.lev < 0 ? 10 : 32 + node.lev * 26));
+          box.append(normRow(x, node.lev < 0 ? 10 : 32 + Math.min(node.lev, 6) * 26));
           continue;
         }
         fit(box); box = null;
@@ -3712,7 +3715,7 @@
           lab ? el('span', { class: 'gx-olab', style: '--lw:var(--lw' + x.lev + ')', text: nbsp(lab) }) : null, el('span', { class: 'gx-oname', text: (x.n || x.h).replace(/\s*\*+\)?$/, '') }));
         let isOpen = false;
         const set = on => { isOpen = on; row.classList.toggle('gx-oopen', on); btn.setAttribute('aria-expanded', String(on)); if (on) kids.removeAttribute('hidden'); else kids.setAttribute('hidden', 'until-found'); };
-        const row = el('div', { class: 'gx-or gx-ol' + Math.min(x.lev, 1), style: 'padding-left:' + (x.lev * 26) + 'px' }, btn,
+        const row = el('div', { class: 'gx-or gx-ol' + Math.min(x.lev, 1), style: 'padding-left:' + (Math.min(x.lev, 6) * 26) + 'px' }, btn,
           first && text ? el('a', { class: 'gx-orange', href: base + first, text, title: 'Ab ' + nbsp(text.replace(/^(§)§/, '$1').replace(/–.*$/, '')) + ' lesen' }) : null);
         kids.addEventListener('beforematch', () => set(true)); // Suche des Browsers (Strg+F) klappt auf
         heads.push({ open: () => isOpen });
@@ -3735,8 +3738,8 @@
       let seen = false;
       for (const a of src.querySelectorAll('tr a[href]')) {
         const h = a.getAttribute('href');
-        if (/^BJNR/.test(h) || norms.some(x => x.f === h)) { seen = true; continue; }
-        if (/^[^/#:]+\.html$/.test(h) && !/^index/.test(h) && !/^Inhalts/i.test(sp(a.textContent))) (seen ? post : pre).push(el('a', { class: 'gx-on gx-ox', href: base + h, style: 'padding-left:10px' }, el('span', { text: sp(a.textContent) })));
+        if (/^(?:BJ|DD)NR/.test(h) || norms.some(x => x.f === h)) { seen = true; continue; }
+        if (/^[^/#:]+\.html$/.test(h) && !/^index/.test(h) && !/^Inhalts/i.test(sp(a.textContent))) (seen ? post : pre).push(el('a', { class: 'gx-on gx-ox', href: base + h, style: 'padding-left:10px' }, el('span', { text: /^[-–\s]*$/.test(a.textContent) ? 'Text der Vorschrift' : sp(a.textContent) })));
       }
       const box = el('div');
       draw(tree, box, x => small || (x.lev === 0 && x.kids.some(k => k.kids)));
@@ -3751,7 +3754,7 @@
     const { themeBtn, syncTheme } = themeButton();
     const file = (re, text) => { const a = [...src.querySelectorAll('h2 a[href], a[href]')].find(x => re.test(x.getAttribute('href'))); return a ? el('a', { href: new URL(a.getAttribute('href'), location.origin + base).pathname, text }) : null; };
     main.append(el('div', { class: 'gx-hin' }, el('h1', {}, name + ' ', el('span', { text: '(' + abbr + ')' })), form, list,
-      el('footer', { class: 'gx-hfoot' }, el('div', {}, el('span', { text: 'Ganzes Gesetz:' }), file(/^BJNR[^#]*\.html$/, 'HTML'), file(/\.pdf$/i, 'PDF'), file(/xml\.zip$/i, 'XML'), file(/\.epub$/i, 'EPUB'), file(/^\.\.\/englisch_/, 'Englische Übersetzung')))));
+      el('footer', { class: 'gx-hfoot' }, el('div', {}, el('span', { text: 'Ganzes Gesetz:' }), file(/^(?:BJ|DD)NR[^#]*\.html$/, 'HTML'), file(/\.pdf$/i, 'PDF'), file(/xml\.zip$/i, 'XML'), file(/\.epub$/i, 'EPUB'), file(/^\.\.\/englisch_/, 'Englische Übersetzung')))));
     document.body.replaceChildren(
       el('header', { class: 'gx-head' },
         el('div', { class: 'gx-head-l' }, el('a', { class: 'gx-hbtn gx-homebtn', href: '/index.html', 'data-tip': 'Startseite', 'aria-label': 'Startseite' }, icon('home')), splitBtn),
