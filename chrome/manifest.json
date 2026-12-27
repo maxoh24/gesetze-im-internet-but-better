@@ -3,7 +3,7 @@
   "name": "Gesetze im Internet (but better)",
   "short_name": "GII (but better)",
   "version": "0.0.0",
-  "description": "Inoffiziell: bessere Ansicht für gesetze-im-internet.de mit verlinkten Normen, Vorschau, Suche, Parallelansicht und Nachtmodus.",
+  "description": "Diese (inoffizielle) Erweiterung hüllt gesetze-im-internet.de in ein neues, modernes Design – kostenlos und werbefrei.",
   "author": "u/Maxoh24",
   "homepage_url": "https://github.com/maxoh24/gesetze-im-internet-but-better",
   "minimum_chrome_version": "111",
