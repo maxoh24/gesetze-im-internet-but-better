@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.5.14
+// @version      1.6.0
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,11 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.6.0', neu: [
+      'Anlagen und Anhänge erscheinen jetzt auch in der neuen Ansicht, zB das Vergütungsverzeichnis zum RVG.',
+      'Verweise auf Anlagen sind verlinkt, mit Vorschau auf die einzelne Nummer. In der StVO zeigt die Vorschau das Verkehrszeichen.',
+      'Suche: „3104 vv“, „1210 kv gkg“ oder „zeichen 325.1“ springt direkt zur Stelle.'
+    ] },
     { v: '1.5.14', neu: [] },
     { v: '1.5.13', neu: [] },
     { v: '1.5.12', neu: [] },
@@ -77,7 +82,7 @@
 
   // Umgebaut werden Einzelnormen (__326.html, art_1.html usw.) und die Startseite
   const HOME = /^\/(?:index\.html)?$/i.test(location.pathname);
-  if (!HOME && !/\/[^/]+\/(?:__|art_)[^/]+\.html$/i.test(location.pathname)) return;
+  if (!HOME && !/\/[^/]+\/(?:__|art_|anlage|anhang)[^/]*\.html$/i.test(location.pathname)) return;
 
   const offMode = store('gx-off') === '1';
 
@@ -94,8 +99,8 @@
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
         if (k === 'gx-laws' || k === 'gx-laws2') { localStorage.removeItem(k); continue; }
-        if (/^gx-(defs[1-6]|toc):/.test(k)) { localStorage.removeItem(k); continue; }
-        if (!/^gx-(toc2|defs7):/.test(k)) continue;
+        if (/^gx-(defs[1-6]|toc2?):/.test(k)) { localStorage.removeItem(k); continue; }
+        if (!/^gx-(toc3|defs7):/.test(k)) continue;
         const c = JSON.parse(localStorage.getItem(k) || 'null');
         if (!c || now - c.t > 7 * 864e5) localStorage.removeItem(k);
       }
@@ -252,6 +257,8 @@
   // true nur, wenn der Server die Seite ausdrücklich nicht kennt (Netzfehler zählen nicht)
   const known404 = u => { if (!heads.has(u)) heads.set(u, fetch(u, { method: 'HEAD' }).then(r => r.status === 404).catch(() => false)); return heads.get(u); };
   function resolveUrl(url) {
+    const am = url.match(/^\/([^/]+)\/((?:anlage|anhang)[^/#]*\.html)(#.*)?$/i); // EGBGB: "anlage_2.html" heißt dort "art_253anlage_2.html"
+    if (am) return loadToc(am[1]).catch(() => null).then(() => '/' + am[1] + '/' + anlReal(am[1], am[2]) + (am[3] || ''));
     const m = url.match(/^\/([^/]+)\/art_([^_/]+)\.html$/);
     if (!m) return Promise.resolve(url);
     if (!resolved.has(url)) resolved.set(url, (async () => {
@@ -699,6 +706,19 @@
     return { k: kindOf(kw), rom: /\b[IVXLC]+\b/.test(x[0]), num: numOf(x[0].replace(/(Unterabschnitt|Abschnitt|Untertitel|Titel|Unterkapitel|Kapitel|Unterabteilung|Abteilung|Buch|Teil)\w*/, '').trim() || '') };
   });
   function internalRefs(text, ctx, after) {
+    const hits = text ? anlFind(text, ctx, after || '') : [];
+    if (!hits.length) return internalRefs1(text, ctx, after);
+    const f = document.createDocumentFragment();
+    let last = 0;
+    for (const h of hits) {
+      f.append(internalRefs1(text.slice(last, h.s), ctx, text.slice(h.s) + (after || '')));
+      f.append(anlLink(text.slice(h.s, h.e), h.T, ctx));
+      last = h.e;
+    }
+    f.append(internalRefs1(text.slice(last), ctx, after));
+    return f;
+  }
+  function internalRefs1(text, ctx, after) {
     const f = document.createDocumentFragment();
     if (!text) return f;
     let last = 0, m;
@@ -707,7 +727,7 @@
       // "Anlage 1 Teil 2" o. Ä. gehört nicht zur Gliederung des Gesetzes
       if (/(?:Anlage|Anhang|Anhangs|Anlagen)\s+\S+\s*$/.test(text.slice(0, m.index))) continue;
       let slug = srefLaw(text.slice(m.index + m[0].length) + (after || ''), ctx);
-      if (!slug) continue;
+      if (!slug || (ctx.anl && slug === ctx.slug)) continue; // "Abschnitt 1" in einer Anlage meint deren eigene Gliederung
       let levels = levelsOf(m[0]);
       const book = /^sgb_/.test(ctx.slug) && slug === ctx.slug && levels.find(l => l.k === 'Buch'); // "Drittes Kapitel des Fünften Buches"
       if (book) { slug = sgbSlug('SGB ' + book.num); levels = levels.filter(l => l !== book); }
@@ -772,7 +792,8 @@
   }
   function tidyRefs(root, slug) {
     root.querySelectorAll('.gx-iref').forEach(r => { if (!irefTargets(r).length) r.replaceWith(...r.childNodes); });
-    const all = [...root.querySelectorAll('a.gx-ref:not(.gx-sref):not(.gx-def)')], shared = all.filter(a => a._own);
+    tidyAnl(root);
+    const all = [...root.querySelectorAll('a.gx-ref:not(.gx-sref):not(.gx-def):not(.gx-aref)')], shared = all.filter(a => a._own);
     const own = all.filter(a => new RegExp('^/' + slug + '/(?:__|art_[^_]+__)').test(a.getAttribute('href')));
     if (!own.length && !shared.length) return;
     loadToc(slug).then(async d => {
@@ -836,6 +857,7 @@
     d.forEach((it, idx) => {
       if (it.h != null) {
         const k = kindOf(it.h);
+        if (it.top) stack.length = 0;
         const i = stack.findIndex(s => s.k === k || s.k.toLowerCase() === 'unter' + k.toLowerCase());
         if (i >= 0) stack.length = i;
         const num = numOf(it.h);
@@ -1009,6 +1031,14 @@
   }
 
   function irefTargets(ref, art) {
+    if (ref._aref) return anlTargets(ref._aref, art || ref.closest('.gx-art'), ref);
+    if (!art && ref.closest('.gx-ent')) { // in Kostenverzeichnissen zählt "Absatz 2" oder "Nummer 1" im Eintrag
+      const ent = ref.closest('.gx-ent'), l = irefTargets(ref, ent), n = ref.dataset.inr;
+      if (l.length || !n || ref.dataset.iabs || ref.dataset.isatz) return l;
+      const dds = [...ent.querySelectorAll('dd[data-nr]')].filter(x => !x.closest('.gx-an') && !x.parentElement.closest('dd'));
+      if (dds.length) return pick(dds, 'nr', n);
+      return [...ent.querySelectorAll('.gx-ft:not(.gx-an) .gx-abs')].filter(x => n.split(',').some(k => new RegExp('^\s*' + k + '\.\s').test(x.textContent)));
+    }
     const hs = ref.dataset.ihs, many = ref.dataset.iabs || '';
     // "Absatz 2, 3 und 6 Satz 2": Satz 2 gehört nur zu Absatz 6, die übrigen sind ganz gemeint
     if (/[,-]/.test(many) && (hs || ref.dataset.isatz || ref.dataset.inr || ref.dataset.ilit)) {
@@ -1093,6 +1123,7 @@
 
   // Verweis auf eine Stelle einer anderen Norm ("326 Abs. 5 Satz 1"): die gemeinten Elemente in deren Text
   function refTargets(a, art) {
+    if (a._aref) return anlTargets(a._aref, art);
     if (a._def) {
       const abs = [...art.querySelectorAll('.gx-abs')].find(e => !a._def.abs || e.dataset.abs === a._def.abs);
       if (!abs) return [];
@@ -1284,9 +1315,9 @@
   function loadFullText(slug) {
     if (!ftMem.has(slug)) ftMem.set(slug, loadGA(slug).then(doc => !doc ? [] : gaNorms(doc).map(({ n, bez, file }) => {
       const tit = ((n.querySelector('.jnentitel') || {}).textContent || '').replace(/\s+/g, ' ').trim();
-      const text = sentGaps([...n.querySelectorAll('.jurAbsatz')].map(a => recText(a)).join(' ').replace(/\s+/g, ' ').trim());
+      const text = isAnl(file) ? flatText(n.querySelector('.jnhtml') || el('div')) : sentGaps([...n.querySelectorAll('.jurAbsatz')].map(a => recText(a)).join(' ').replace(/\s+/g, ' ').trim());
       if (!text || /^\(?(weggefallen|aufgehoben)\)?$/i.test(text)) return null;
-      return { bez, file, tit, text, lc: (tit + ' ' + text).toLowerCase(), tl: tit.toLowerCase() };
+      return { bez, file: anlReal(slug, file), tit, text, lc: (tit + ' ' + text).toLowerCase(), tl: tit.toLowerCase() };
     }).filter(Boolean)).catch(e => { ftMem.delete(slug); throw e; }));
     return ftMem.get(slug);
   }
@@ -1358,6 +1389,12 @@
   function citeOf(mark) {
     const art = mark.closest('.gx-art');
     const absEl = mark.closest('.gx-abs');
+    if (art && isAnl(art.dataset.file)) {
+      const ent = mark.closest('.gx-ent'), kv = Object.values(KV).find(x => x[0].endsWith(' ' + art.dataset.law)), law = art.dataset.law || '';
+      const nr = ent && (ent.dataset.vb != null ? 'Vorbem. ' + ent.dataset.vb : ent.dataset.z ? 'Zeichen ' + ent.dataset.z.split(' ')[0] : 'Nr. ' + ent.dataset.nr);
+      const t = [kv && ent ? '' : art.dataset.bez, nr, absEl && absEl.dataset.abs ? 'Abs. ' + absEl.dataset.abs : '', mark.tagName === 'DT' ? 'Nr. ' + (mark.nextElementSibling || mark).dataset.nr : '', kv && ent ? kv[0] : law];
+      return { text: t.filter(Boolean).join(' '), file: art.dataset.file, hash: ent ? 'nr-' + ent.dataset.key : '' };
+    }
     if (!art || (!absEl && !mark.classList.contains('gx-nb'))) return null;
     const parts = [(art.dataset.bez || '').replace(/^Art\s+/, 'Art. ')];
     if (!absEl) return { text: parts[0] + ' ' + (art.dataset.law || ''), file: art.dataset.file, hash: '' };
@@ -1500,11 +1537,14 @@
   const emptyAbs = n => /^[-–—]?$/.test(n.textContent.replace(/\s+/g, '').replace('*)', ''));
   // Eintrag des Verzeichnisses in Bezeichnung und Titel teilen: "§§ 3 bis 6 (weggefallen)" → ["§§ 3 bis 6", "(weggefallen)"]
   function splitEntry(x) {
+    const an = x.match(/^((?:Anlagen?|Anhang)(?:\s+(?:\d+[a-z]?|[IVXLC]+(?:\s[A-Z]\b)?|[A-Z]{1,2})\b(?:\s+bis\s+\S+)?)?)\s*(.*)$/);
+    if (an) { const t = anlTit(an[2]); return [an[1], t.tit || t.zu]; }
     const m = x.match(/^((?:§§|Art\.?)\s*\d+[a-z]*\s+(?:bis|und)\s+\d+[a-z]*|(?:§|Art\.?)\s*\S+(?:\s+§\s*\S+)?)\s*(.*)$/);
     return m ? [m[1], m[2]] : [x, ''];
   }
   function normFile(bez) {
     let m;
+    if (ANL_BEZ.test(bez)) return bez.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/_$/, '') + '.html';
     if ((m = bez.match(/^Art\.?\s*(\S+)\s+§\s*(\S+)$/))) return 'art_' + m[1] + '__' + m[2] + '.html';
     if ((m = bez.match(/^Art\.?\s*(\S+)\s+(bis|und)\s+(\S+)$/))) return 'art_' + m[1] + '_' + m[2] + '_' + m[3] + '.html';
     if ((m = bez.match(/^Art\.?\s*(\S+)$/))) return 'art_' + m[1] + '.html';
@@ -1527,6 +1567,7 @@
   function extractDefs(doc, slug) {
     const out = [], seen = new Set(), texts = [];
     for (const { n, bez, file } of gaNorms(doc)) {
+      if (isAnl(file)) continue;
       texts.push(n.textContent.replace(/\s+/g, ' '));
       for (const ja of n.querySelectorAll('.jurAbsatz')) {
         const absM = ja.textContent.trim().match(/^\((\d+[a-z]?)\)/);
@@ -1652,6 +1693,7 @@
   const TITLE_RE = /(?<![A-Za-zÄÖÜäöüß])(?:Verordnung|(?:Rahmen|Durchführungs)?[Bb]eschluss|Richtlinie|Übereinkommen|Abkommen|Protokoll|Vertrag|Gesetz)(?:e?s|en)?\s+(?:\((?:EU|EG|EWG)|Nr\.|\d|des Rates|des Europ|vom|über|zu[rm]?\s)(?:(?!;|[a-zß)]{2}\. [A-ZÄÖÜ])[\s\S]){0,500}?\((?:ABl|BGBl)/g;
   // Erstes Vorkommen je Absatz markieren; in der definierenden Norm selbst nicht
   async function markDefs(root, slug, abbr) {
+    if (isAnl(root.dataset.file)) return;
     if (store('gx-defs') !== '1') return; // standardmäßig aus
     const defs = await loadDefs(slug);
     if (!defs || !defs.length || !root.isConnected) return;
@@ -1705,8 +1747,8 @@
     return tocMem.get(slug);
   }
   async function loadTocRaw(slug) {
-    const key = 'gx-toc2:' + slug;
-    const known = d => { d.forEach(x => { if (x.g) loneUrls.add('/' + slug + '/' + x.f); }); return d; };
+    const key = 'gx-toc3:' + slug;
+    const known = d => { d.forEach(x => { if (x.f && isAnl(x.f) && anlBare(x.f) !== x.f) anlPre.set(slug, x.f.slice(0, -anlBare(x.f).length)); if (x.g) loneUrls.add('/' + slug + '/' + x.f); }); return d; };
     try {
       const c = JSON.parse(localStorage.getItem(key) || 'null');
       if (c && Date.now() - c.t < 7 * 864e5) return known(c.d);
@@ -1720,7 +1762,11 @@
       if (nm) { if (d.length && d[d.length - 1].h != null) d[d.length - 1].n = nm.textContent.trim(); continue; }
       const a = tr.querySelector('a[href]');
       const href = a && a.getAttribute('href');
-      if (href && /^(__|art_)/i.test(href)) d.push({ f: href, x: a.textContent.replace(/\s+/g, ' ').trim() });
+      if (href && /^(__|art_)/i.test(href) && !isAnl(href)) d.push({ f: href, x: a.textContent.replace(/\s+/g, ' ').trim() });
+      else if (href && isAnl(href)) {
+        if (!d.some(x => x.top)) d.push({ h: /^anh/i.test(anlBare(href)) ? 'Anhänge' : 'Anlagen', n: '', top: 1 });
+        d.push({ f: href, x: brText(a) });
+      }
     }
     // "Art 40" ohne nachfolgende Paragraphen ist selbst die Norm
     d.forEach((x, i) => {
@@ -1740,6 +1786,439 @@
     if (/^[A-Z]\.$/.test(label)) return '#alpha';
     const m = label.match(/(Unterabschnitt|Abschnitt|Untertitel|Titel|Unterkapitel|Kapitel|Unterabteilung|Abteilung|Buch|Teil)/);
     return m ? m[1] : label;
+  }
+
+  // ---------- Anlagen und Anhänge ----------
+  // Eigene Darstellung: Ihr Text steht meist in Tabellen (Kostenverzeichnisse, Anlagenlisten, Verkehrszeichen).
+  const ANL_FILE = /^(?:art_[^_/]+?)?(?:anlage|anhang)[^/]*\.html$/i; // auch "art_253anlage_1.html" (EGBGB)
+  const anlPre = new Map(); // Gesetz → Vorsatz seiner Dateinamen ("art_253")
+  const anlBare = f => f.replace(/^art_[^_/]+?(?=anlage|anhang)/i, '');
+  const anlReal = (slug, f) => (isAnl(f) && anlBare(f) === f ? anlPre.get(slug) || '' : '') + f;
+  const ANL_BEZ = /^(?:Anlagen?|Anhang)\b/;
+  const isAnl = f => ANL_FILE.test(f || '');
+  // Verzeichnisse mit eigenen Zitiernamen ("Nr. 3104 VV RVG")
+  const KV = { rvg: ['VV RVG', 'anlage_1.html'], gkg_2004: ['KV GKG', 'anlage_1.html'], famgkg: ['KV FamGKG', 'anlage_1.html'], gnotkg: ['KV GNotKG', 'anlage_1.html'], gvkostg: ['KV GvKostG', 'anlage.html'] };
+  const isKV = (slug, file) => !!KV[slug] && KV[slug][1] === file;
+  const VZ = 'stvo_2013', VZ_LAWS = new Set([VZ, 'bkatv_2013', 'ekfv', 'stvg', 'fev_2010', 'stvzo_2012', 'fzv_2023', 'bimschv_35', 'fpersv']);
+  const vzFile = z => 'anlage_' + ({ 1: 1, 2: 2, 6: 4 }[z[0]] || 3) + '.html';
+  // "(zu § 2 Absatz 2) Vergütungsverzeichnis" → Bezug und Titel
+  function anlTit(t) {
+    const m = (t || '').replace(/\s+/g, ' ').trim().match(/^(\((?:zu|Zu)\b(?:[^()]|\([^()]*\))*\))\s*(.*)$/);
+    return m ? { zu: m[1], tit: m[2] } : { zu: '', tit: (t || '').replace(/\s+/g, ' ').trim() };
+  }
+  // Text mit Zeilenumbrüchen als Leerzeichen
+  const brText = n => { const c = n.cloneNode(true); c.querySelectorAll('br').forEach(b => b.replaceWith(' ')); return c.textContent.replace(/\s+/g, ' ').trim(); };
+  const HK = /^(Teil|Hauptabschnitt|Abschnitt|Unterabschnitt)\s+(\d+[a-z]?|[IVX]+)\b\.?\s*/;
+  const HLEV = ['Teil', 'Hauptabschnitt', 'Abschnitt', 'Unterabschnitt'];
+  const keyOf = p => p.map(x => x.replace(/\s+/g, '')).join('.');
+
+  // Elemente ohne die alten Stilangaben übernehmen
+  function anlClean(n, st) {
+    if (n.nodeType === 3) { const t = n.data.replace(/\s+/g, ' ').replace(/\s*(?:\.{5,}|…{2,})\s*/g, ' '); return t ? [document.createTextNode(t)] : []; }
+    if (n.nodeType !== 1) return [];
+    const tag = n.tagName;
+    if (tag === 'BR') return [el('br')];
+    if (tag === 'IMG') return [el('img', { class: 'gx-img', src: n.getAttribute('src'), alt: n.getAttribute('alt') || '' })];
+    if (tag === 'SUP' && n.querySelector('a.FnR')) return [];
+    if (tag === 'TABLE') return anlTable(n, st, true);
+    const kids = [...n.childNodes].flatMap(k => anlClean(k, st));
+    const s = n.getAttribute('style') || '';
+    if (tag === 'SPAN' || tag === 'A' || tag === 'NOTINDEXED' || tag === 'FONT') {
+      const w = /font-weight:\s*bold/.test(s) || n.classList.contains('SP') ? 'b' : /font-style:\s*italic/.test(s) ? 'i' : null;
+      return w && kids.some(k => k.textContent.trim()) ? [el(w, {}, ...kids)] : kids;
+    }
+    const keep = /^(SUP|SUB|B|I|EM|STRONG|U|DL|DT|DD|UL|OL|LI|PRE|DIV|P)$/.test(tag) ? tag.toLowerCase() : 'div';
+    const e = el(keep, {}, ...kids);
+    if (tag === 'DL') [...e.children].forEach(dt => { const dd = dt.nextElementSibling; if (dt.tagName === 'DT' && dd && dd.tagName === 'DD') dd.dataset.nr = dt.textContent.trim().replace(/[.)]$/, ''); });
+    return [e];
+  }
+  // Folge von Elementen in Absätze teilen: "(1) …<br>(2) …"
+  function anlBlocks(nodes) {
+    const out = [];
+    let cur = [];
+    const blank = k => k.nodeType === 3 ? !k.data.trim() : k.tagName === 'BR';
+    const flush = () => {
+      while (cur.length && blank(cur[0])) cur.shift();
+      while (cur.length && blank(cur[cur.length - 1])) cur.pop();
+      if (!cur.length) return;
+      const p = el('div', { class: 'gx-abs gx-complex' }, ...cur), t = cur[0].nodeType === 3 ? cur[0] : null, m = t && t.data.match(/^\s*(\((\d+[a-z]?)\))\s*/);
+      p.dataset.abs = m ? m[2] : '';
+      if (m) { t.data = t.data.slice(m[0].length); p.prepend(el('span', { class: 'gx-num', text: m[1] + ' ' })); }
+      out.push(p);
+      cur = [];
+    };
+    nodes.forEach((n, i) => {
+      if (n.nodeType === 1 && /^(DIV|P)$/.test(n.tagName) && !n.className) { flush(); out.push(...anlBlocks([...n.childNodes])); return; }
+      if (n.nodeType === 1 && n.classList.contains('gx-tabw')) { flush(); out.push(n); return; }
+      if (n.nodeType === 1 && n.tagName === 'BR') {
+        const nx = nodes.slice(i + 1).find(k => !blank(k));
+        if (nx && nx.nodeType === 3 && /^\s*\(\d+[a-z]?\)\s/.test(nx.data)) { flush(); return; }
+      }
+      cur.push(n);
+    });
+    flush();
+    return out;
+  }
+  // Zellen einer Tabelle auf ihre Plätze verteilen (rowspan/colspan)
+  function anlGrid(table) {
+    const g = [], rows = [...table.rows];
+    rows.forEach((tr, r) => {
+      g[r] = g[r] || [];
+      let c = 0;
+      for (const td of tr.cells) {
+        while (g[r][c]) c++;
+        const w = Math.max(1, td.colSpan), h = Math.max(1, td.rowSpan);
+        for (let y = 0; y < h && r + y < rows.length; y++) for (let x = 0; x < w; x++) (g[r + y] = g[r + y] || [])[c + x] = { td, r, c };
+        c += w;
+      }
+    });
+    return g;
+  }
+  function anlHead(txt, st) {
+    const m = txt.match(HK);
+    if (!m) return null;
+    const lev = HLEV.indexOf(m[1]);
+    st.path = [...st.path.filter(p => HLEV.indexOf(p.split(' ')[0]) < lev), m[1] + ' ' + m[2]];
+    const rest = txt.slice(m[0].length).trim();
+    return el('div', { class: 'gx-ah gx-ah' + lev, 'data-key': keyOf(st.path), 'data-lev': String(lev), 'data-path': st.path.join('|'), 'data-t': m[1] + ' ' + m[2] + (rest ? ' · ' + rest : '') },
+      el('span', { class: 'gx-ahk', text: m[1] + ' ' + m[2] }), rest ? el('span', { text: rest }) : null);
+  }
+  const NRROW = /^\d{3,5}[a-z]?$/;
+  function anlTable(t, st, nested) {
+    const g = anlGrid(t), rows = [...t.rows], cols = Math.max(0, ...g.map(r => r.length));
+    const first = r => g[r] && g[r][0] ? g[r][0].td.textContent.replace(/\s+/g, ' ').trim() : '';
+    const headRows = t.tHead ? t.tHead.rows.length : /^(?:Nr|lfd)\b/i.test(first(0)) ? 1 : 0;
+    const headTxt = rows.slice(0, headRows).map(r => brText(r)).join(' ');
+    const nums = rows.filter((r, i) => i >= headRows && NRROW.test(first(i))).length;
+    const cap = t.caption && brText(t.caption);
+    if (!nested && st.kv && /^Gliederung/.test(brText(rows[0] || t))) return [el('details', { class: 'gx-note gx-gl' }, el('summary', { text: 'Gliederung' }), ...anlTable(t, Object.assign({}, st, { kv: false, path: [] })))];
+    if (!nested && nums && cols >= 3 && /^Nr/.test(first(0)) && /Gebühr|Auslage|Höhe|Honorar|Betrag/.test(headTxt)) return anlFees(t, st, g, rows, cols, headRows, cap);
+    // Übrige Tabellen: Aufbau behalten, ruhiger gesetzt
+    const bare = !headRows && /border:\s*none/.test(t.getAttribute('style') || '');
+    const signs = st.slug === VZ && /Zeichen/.test(headTxt);
+    const listed = signs || /^(?:Nr|Nummer|lfd|Lfd)/.test(first(0)) || rows.filter((r, i) => /^\d+\.\d/.test(first(i))).length > 2;
+    const tab = el('table', { class: 'gx-tab' + (bare ? ' gx-bare' : '') + (signs ? ' gx-signs' : '') });
+    const cw = [...t.querySelectorAll(':scope > colgroup > col')].map(c => c.getAttribute('width'));
+    if (cw.length === cols && cw.every(x => /%$/.test(x || ''))) tab.append(el('colgroup', {}, ...cw.map(x => { const c = el('col'); c.style.width = x; return c; })));
+    const thead = el('thead'), tbody = el('tbody');
+    rows.forEach((tr, r) => {
+      const row = el('tr'), isHead = r < headRows, full = tr.cells.length === 1 && tr.cells[0].colSpan >= cols && cols > 1;
+      if (isHead && signs && r === 0) return; // Zeile "1 2 3"
+      for (const td of tr.cells) {
+        const al = td.getAttribute('align'), c = el(isHead ? 'th' : 'td', { class: al === 'center' ? 'gx-tc' : al === 'right' || al === 'char' ? 'gx-tr' : null });
+        if (td.colSpan > 1) c.colSpan = td.colSpan;
+        if (td.rowSpan > 1) c.rowSpan = td.rowSpan;
+        const kids = [...td.childNodes].flatMap(k => anlClean(k, st));
+        while (kids.length && (kids[0].tagName === 'BR' || (kids[0].nodeType === 3 && !kids[0].data.trim()))) kids.shift();
+        c.append(...kids);
+        row.append(c);
+      }
+      if (full && !isHead) {
+        const h = anlHead(brText(tr.cells[0]), st);
+        if (h) { row.className = 'gx-trh'; row.firstChild.replaceChildren(h); } else if (tr.cells[0].querySelector('span[style*="bold"], span.SP')) row.className = 'gx-trh';
+      } else if (!isHead && listed) {
+        const nr = first(r).replace(/\.$/, ''), own = g[r][0] && g[r][0].r === r;
+        if (own && /^\d+(?:\.\d+)*[a-z]?$/.test(nr)) { row.className = 'gx-ent'; row.dataset.nr = row.dataset.key = nr; row.dataset.path = st.path.join('|'); row.firstChild.classList.add('gx-nol', 'gx-tnr'); }
+        if (signs && row.cells[1]) {
+          const zs = [...row.cells[1].textContent.matchAll(/Zeichen\s+(\d+(?:\.\d+)?)/g)].map(m => m[1]);
+          if (zs.length) row.dataset.z = zs.join(' ');
+          row.cells[1].classList.add('gx-nol', 'gx-sign');
+        }
+      }
+      (isHead ? thead : tbody).append(row);
+    });
+    if (thead.children.length) tab.append(thead);
+    tab.append(tbody);
+    return [cap ? anlHead(cap, st) || el('div', { class: 'gx-ahx', text: cap }) : null, el('div', { class: 'gx-tabw' }, tab)].filter(Boolean);
+  }
+  // Kosten- und Vergütungsverzeichnis: je Nummer ein Eintrag mit Tatbestand, Gebühr und Anmerkung
+  function anlFees(t, st, g, rows, cols, headRows, cap) {
+    const tw = g[0][1] ? Math.min(cols - 2, g[0][1].td.colSpan) : 1, f0 = 1 + tw, out = [], k = cols - f0; // Tatbestand kann mehrere Spalten haben
+    if (cap) out.push(anlHead(cap, st) || el('div', { class: 'gx-ahx', text: cap }));
+    const label = c => nbsp([...new Set(g.slice(0, headRows).map(r => r[c] && r[c].td).filter(Boolean))].map(brText).join(' '));
+    const setCols = e => { if (k > 1) e.style.setProperty('--fees', String(k)); return e; };
+    out.push(setCols(el('div', { class: 'gx-fh' }, el('span', { text: label(0) }), el('span', { text: label(1) }), ...Array.from({ length: k }, (x, i) => el('span', { class: 'gx-fg', text: label(i + f0) })))));
+    let cur = null;
+    rows.forEach((tr, r) => {
+      if (r < headRows || !tr.cells.length) return;
+      const a = g[r][0];
+      const clean = td => [...td.childNodes].flatMap(n => anlClean(n, st));
+      if (a.r === r && a.td.colSpan >= cols) {
+        cur = null;
+        const txt = brText(a.td);
+        if (!txt) return;
+        const h = anlHead(txt, st);
+        if (h) { out.push(h); return; }
+        const vb = txt.match(/^(?:Allgemeine\s+)?Vorbemerkung(?:\s+([\d.]+\d|\d))?\s*:?/);
+        const kids = clean(a.td);
+        if (vb) { // Überschrift und Text in eine Zeile, außer es folgen Absätze
+          const i = kids.findIndex(n => n.tagName === 'BR'), nx = i > 0 && kids.slice(i + 1).find(n => n.textContent.trim());
+          if (nx && !/^\s*\(\d/.test(nx.textContent)) kids.splice(i, 1);
+        }
+        const bl = anlBlocks(kids);
+        if (vb) out.push(el('div', { class: 'gx-ent gx-vb', 'data-key': 'V' + (vb[1] || ''), 'data-vb': vb[1] || '', 'data-path': st.path.join('|') }, ...bl));
+        else if (txt.length < 140 && a.td.getAttribute('align') === 'center') out.push(el('div', { class: 'gx-ah gx-ah4', text: txt }));
+        else out.push(...bl);
+        return;
+      }
+      if (a.r === r) {
+        const nr = a.td.textContent.replace(/\s+/g, ' ').trim();
+        if (nr || !cur) {
+          cur = setCols(el('div', { class: 'gx-fe gx-ent', 'data-nr': nr, 'data-key': nr, 'data-path': st.path.join('|') }, el('b', { class: 'gx-fnr gx-nol', text: nr })));
+          out.push(cur);
+        }
+      }
+      const parts = [];
+      for (let c = 1; c < f0; c++) { const x = g[r][c]; if (x && x.r === r && x.c === c) parts.push(x.td); }
+      // "1." und Text in getrennten Spalten: als Aufzählung setzen
+      const dots = parts.length === 2 && /^(?:\d+|[a-z])[.)]$/.test(brText(parts[0]));
+      const text = dots ? anlBlocks([el('dl', {}, el('dt', { text: brText(parts[0]) }), el('dd', { 'data-nr': brText(parts[0]).replace(/[.)]$/, '') }, ...clean(parts[1])))]) : parts.flatMap(td => anlBlocks(clean(td)));
+      const fees = [];
+      for (let c = f0; c < cols; c++) {
+        const f = g[r][c];
+        if (!f || f.r !== r || f.c !== c) continue;
+        const kids = clean(f.td);
+        while (kids.length && (kids[0].tagName === 'BR' || (kids[0].nodeType === 3 && !kids[0].data.trim()))) kids.shift();
+        if (kids.some(n => n.textContent.trim())) { const d = el('div', { class: 'gx-fg' }, ...kids); d.style.gridColumn = (c - f0 + 3) + ' / span ' + f.td.colSpan; fees.push(d); }
+      }
+      if (!text.length && !fees.length) return;
+      const line = el('div', { class: 'gx-ft' + (fees.length || cur.children.length === 1 ? '' : ' gx-an') }, ...text);
+      if (text.length) cur.append(line);
+      cur.append(...fees);
+    });
+    return out;
+  }
+  // Ganze Anlage; ctx.anl: Verweise wie "Nummer 3104" zählen in dieser Anlage
+  function renderAnl(body, ctx) {
+    const c = body.cloneNode(true), fund = [], out = [];
+    c.querySelectorAll('.kommentar_Fundstelle').forEach(x => { fund.push(brText(x)); x.remove(); });
+    c.querySelectorAll('dl.footnotes').forEach(x => x.remove());
+    const st = { path: [], slug: ctx.slug, kv: isKV(ctx.slug, ctx.file) };
+    const flow = nodes => {
+      let run = [];
+      const flush = () => { out.push(...anlBlocks(run)); run = []; };
+      for (const n of nodes) {
+        if (n.nodeType === 1 && n.tagName === 'TABLE') { flush(); out.push(...anlTable(n, st)); continue; }
+        if (n.nodeType === 1 && /^(DIV|P)$/.test(n.tagName)) {
+          flush();
+          const mid = /text-align:\s*center/.test(n.getAttribute('style') || ''), h = !n.querySelector('table, dl') && n.textContent.length < 400 && (mid || /^TS/.test(n.className)) && anlHead(brText(n), st);
+          if (h) { out.push(h); continue; }
+          const at = out.length;
+          flow([...n.childNodes]);
+          if (mid) out.slice(at).forEach(x => x.classList.add('gx-tc'));
+          continue;
+        }
+        run.push(...anlClean(n, st));
+      }
+      flush();
+    };
+    flow([...c.childNodes]);
+    const box = el('div', {}, ...out);
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const n of nodes) {
+      if (!/\d|[IVX]\b|Buchst|Satz/.test(n.data) || n.parentElement.closest('.gx-gl, .gx-num, .gx-nol, .gx-ahk, .gx-ah, dt, summary, .gx-fh')) continue;
+      const ab = n.parentElement.closest('.gx-abs'), hl = headLaw(n, box);
+      n.replaceWith(linkify(nbsp(n.data), Object.assign({}, ctx, { anl: true, abs: ab ? ab.dataset.abs || '' : '' }, hl ? { dflt: hl } : null)));
+    }
+    if (fund.length) box.append(el('div', { class: 'gx-fund', text: fund.join(' ').replace(/^\(|\)$/g, '') }));
+    return [...box.childNodes];
+  }
+  const renderNorm = (N, ctx) => N.anl ? (N.abs.length ? renderAnl(N.anl, ctx) : []) : N.abs.map(n => renderAbsatz(n, ctx));
+
+  // Verweise auf Anlagen: "Nummer 1.2.2 des Anhangs 1", "Anlage 2 lfd. Nr. 70", "Gebühr 3100", "Vorbemerkung 3 Abs. 4", "Zeichen 325.1"
+  const AREF = (() => {
+    const AN = '(?:\\d{1,2}[a-z]?|[IVX]{1,5})\\b(?!\\.\\d|\\s\\d{3}\\b)', NV = '\\d+(?:\\.\\d+)*[a-z]?\\b', SEP = '(?:\\s*,\\s*(?:und\\s+|oder\\s+)?|\\s+(?:und|oder|bis|sowie)\\s+)';
+    const NLS = NV + '(?:' + SEP + '(?:(?:den\\s+)?Nummern?\\s+)?' + NV + ')*';
+    const NUM = '(?:Nummern?|Nrn?\\.|(?:zu\\s+)?lfd\\.\\s?Nrn?\\.|laufenden?\\s+Nummern?)\\s+';
+    const UNIT = '(?:Teil|Hauptabschnitt|Abschnitt|Unterabschnitt|Buchstaben?|Tabelle|Spalten?|Ziffer|Absatz|Satz)\\s+(?:\\d+(?:\\.\\d+)*|[IVX]+|[a-z]{1,2})\\b';
+    const K = '\\d{3,5}\\b(?![./]\\d)', KL = K + '(?:' + SEP + K + ')*';
+    const PATH = '(?:Teil|Hauptabschnitt|Abschnitt|Unterabschnitt)s?\\s+\\d+[a-z]?', PATHS = PATH + '(?:\\s+' + PATH + ')*(?:' + SEP + '\\d+\\b)*';
+    const SUF = '\\s+(?:des\\s+|der\\s+)?(?:Kostenverzeichnis(?:ses)?|Vergütungsverzeichnis(?:ses)?|VV|KV)\\b';
+    return new RegExp('(?<![A-Za-zÄÖÜäöüß\\d-])(?:' + [
+      '(?<bu>(?:(?:' + UNIT + '|' + NUM + NLS + ')\\s+)+)(?:des|der)\\s+(?<bw>Anhangs?|Anlage)\\s+(?<bn>' + AN + ')',
+      'Nummern?\\s+(?<b2>\\d+(?:\\.\\d+)+(?:' + SEP + '\\d+(?:\\.\\d+)+)*)\\s+(?:(?:nach|in|aus|im)\\s+)?(?<b2w>Anhang|Anlage)\\s+(?<b2n>' + AN + ')',
+      '(?<aw>Anlagen?|Anhangs?|Anhänge[n]?)\\s+(?<an>' + AN + '(?:' + SEP + AN + ')*)(?<at>(?:\\s+(?:' + UNIT + '|' + NUM + NLS + '))*)',
+      '(?:(?:Absatz|Abs\\.)\\s+(?<ca>\\d+)\\s+der\\s+)?(?:Anmerkung(?:en)?\\s+zu\\s+(?:der\\s+|den\\s+)?)?(?:Nummern?|Nrn?\\.|Gebühr(?:en)?|Auslagen)\\s+(?<cn>' + KL + ')(?<cs>\\s+(?:Nr\\.|Nummer)\\s+\\d+\\b(?!\\.\\d))?(?<cx>' + SUF + ')?',
+      'Vorbemerkung\\s+(?<vn>\\d+(?:\\.\\d+)*)(?:\\s+(?:Abs\\.|Absatz)\\s+(?<va>\\d+))?(?:\\s+(?:Nr\\.|Nummer)\\s+\\d+\\b)?(?<vx>' + SUF + ')?',
+      '(?<pn>' + PATHS + ')(?<px>' + SUF + ')?',
+      '(?:Zusatz|Verkehrs|Vorschrift|Richt|Gefahr)?[Zz]eichens?\\s+(?<zn>\\d{3}(?:\\.\\d+)?(?:-\\d+)?\\b(?:\\s?„[^“]{2,70}“)?(?:' + SEP + '\\d{3}(?:\\.\\d+)?(?:-\\d+)?\\b(?:\\s?„[^“]{2,70}“)?)*)',
+      'Nummern?\\s+(?<en>\\d+(?:\\.\\d+)+[a-z]?\\b(?:' + SEP + '(?:Nummern?\\s+)?\\d+(?:\\.\\d+)+[a-z]?\\b)*)'
+    ].join('|') + ')', 'g');
+  })();
+  // Welches Gesetz? null = eines, das wir nicht kennen, oder eine frühere Fassung
+  function anlLaw(rest, ctx) {
+    rest = rest.replace(/^(?:\s*\([^()]*\)|\))(?=\s+(?:des|der|zu[rm])\s)/, ''); // "Anhang 2 (Stoffliste …) der Verordnung …"
+    if (/^(?:\s+(?:des|der|zu[rm]?)\s+[^,.;]{0,110}?)?\s+in\s+der\s+(?:am|bis|vor)\b/.test(rest)) return { slug: null, len: 0 };
+    let m = rest.match(/^\s+(?:der|zur)\s+Verordnung\s+über\s+genehmigungsbedürftige\s+Anlagen/);
+    if (m) return { slug: abbrSlug('4. BImSchV'), len: m[0].length };
+    m = rest.match(/^\s+(?:der|zur)\s+(\S+)\s+Verordnung\s+zur\s+Durchführung\s+des\s+Bundes-Immissionsschutzgesetzes/);
+    if (m) return { slug: ordNum(m[1]) ? abbrSlug(ordNum(m[1]) + '. BImSchV') : null, len: m[0].length };
+    m = rest.match(/^\s+(?:der\s+|zur\s+)?(\d+\. BImSchV)\b/);
+    if (m) return { slug: abbrSlug(m[1]), len: m[0].length };
+    m = rest.match(/^\s+zu\s+(?:§§?|Art(?:ikel|\.))[^.;,]{1,70}?(\s(?:des|der)\s+[A-ZÄÖÜ].*|\s[A-ZÄÖÜ][A-Za-zÄÖÜ]*[A-Z]\b.*)$/); // "Anlage 2 zu Artikel 246a § 1 des Einführungsgesetzes …"
+    const r = m ? m[1] : rest.replace(/^\s+zu[rm]?\s+/, ' des ');
+    const slug = srefLaw(r, ctx);
+    if (slug === ctx.slug && !/^\s+(?:des|der)?\s*dies/.test(r) && /^\s+(?:des|der)\s+(?:[^\s,.;]+\s+){0,3}(?:Verordnung|Richtlinie|Übereinkommens|Abkommens|Gesetzes|Landesgesetzes|Vertrages|Vertrags|Beschlusses|Leitlinien?)\b/.test(r)) return { slug: null, len: 0 };
+    return { slug, len: 0 };
+  }
+  const anlFileOf = (w, n) => (/^Anh/.test(w) ? 'anhang_' : 'anlage_') + n.toLowerCase() + '.html';
+  // Fundstellen im Text: { s, e, T } – T = Ziel, null = bewusst kein Verweis
+  function anlFind(text, ctx, after) {
+    const out = [];
+    if (!/Anlage|Anhang|Anhäng|Zeichen|zeichen|Vorbemerkung|verzeichnis|\b[VK]V\b/.test(text) && !KV[ctx.slug] && !ctx.anl) return out;
+    AREF.lastIndex = 0;
+    let m;
+    while ((m = AREF.exec(text))) {
+      const G = m.groups, s = m.index, e = s + m[0].length, rest = text.slice(e) + after;
+      if (G.cn && /\bI{1,3}\s+$/.test(text.slice(0, s))) continue; // BGBl. 2026 I Nr. 304
+      const add = (a, b, T) => out.push({ s: a, e: b, T });
+      // mehrere Nummern: jede einzeln verlinken, sonst die ganze Angabe
+      const each = (list, from, one, mk) => {
+        const xs = [...list.replace(/„[^“]*“/g, q => ' '.repeat(q.length)).matchAll(/\d+(?:\.\d+)*[a-z]?|\b[IVX]+\b/g)];
+        if (xs.length < 2) { add(one[0], one[1], mk(xs[0][0])); return; }
+        xs.forEach(x => add(from + x.index, from + x.index + x[0].length, mk(x[0])));
+      };
+      if (G.b2n) { G.bn = G.b2n; G.bw = G.b2w; G.bu = 'Nummer ' + G.b2 + ' '; }
+      if (G.bn || G.an) {
+        const w = G.bw || G.aw, spec0 = G.bu || G.at || '';
+        const law = anlLaw(rest, ctx);
+        const own = law.slug === 'bkatv_2013' && /^Anlage/.test(w) ? VZ : law.slug; // im Bußgeldkatalog sind die Anlagen der StVO gemeint
+        const nx = spec0.match(/(?:Nummern?|Nrn?\.)\s+([\d][^A-Za-z]*(?:(?:und|oder|bis|sowie|Nummern?)\s+[\d][^A-Za-z]*)*[\da-z]*)/);
+        const pt = [...spec0.matchAll(/(Teil|Hauptabschnitt|Abschnitt|Unterabschnitt)\s+(\d+[a-z]?|[IVX]+)/g)].map(x => x[1] + ' ' + x[2]);
+        const ns = G.bn ? [G.bn] : [...G.an.matchAll(/\d+[a-z]?|\b[IVX]+\b/g)];
+        if (!own) { add(s, e, null); AREF.lastIndex = e; continue; }
+        const mk = n => nr => ({ slug: own, file: anlFileOf(w, n), nr, path: pt.length ? pt : null, w: w.replace(/s$/, ''), n });
+        if (!G.bn && ns.length > 1) { const at = s + m[0].indexOf(G.an); ns.forEach(x => add(at + x.index, at + x.index + x[0].length, mk(x[0])(null))); }
+        else {
+          const n = G.bn || ns[0][0];
+          if (nx) each(nx[1], s + m[0].indexOf(nx[1]), [s, e + law.len], mk(n)); else add(s, e + law.len, mk(n)(null));
+        }
+      } else if (G.vn && !s && /^\s*:/.test(rest)) { // Überschrift der Vorbemerkung selbst
+      } else if (G.cn || G.vn || G.pn) {
+        const suf = G.cx || G.vx || G.px, word = suf || '';
+        let slug = KV[ctx.slug] ? ctx.slug : null;
+        if (suf) {
+          const r = rest.replace(/^\s+zu[rm]\s+/, ' des ').replace(/^\s+(?=(?:GKG|RVG|FamGKG|GNotKG|GvKostG)\b)/, ' des ');
+          const l = srefLaw(r, Object.assign({}, ctx, { slug: slug || '-' }));
+          slug = KV[l] ? l : l === '-' && /VV|Vergütung/.test(word) ? 'rvg' : null;
+        } else {
+          if (!slug || (ctx.anl && !isKV(ctx.slug, ctx.file))) slug = null;
+          else if (foreignAfter(rest) && !/^\s+(?:RVG|GKG|FamGKG|GNotKG)/.test(rest)) slug = null;
+          else if (G.pn && !ctx.anl) slug = null; // in den Paragraphen meint "Abschnitt 1" die Gliederung des Gesetzes
+          else if (G.pn && srefLaw(rest, ctx) !== ctx.slug) slug = null;
+        }
+        if (!slug && ctx.anl && G.cn && !suf && !foreignAfter(rest) && !KV[ctx.slug]) { each(G.cn, s + m[0].indexOf(G.cn), [s, e], nr => ({ slug: ctx.slug, file: ctx.file, nr })); continue; }
+        if (!slug) { if (suf) add(s, e, null); else AREF.lastIndex = s + m[0].search(/\s/) + 1; continue; }
+        const file = KV[slug][1];
+        if (G.cn) each(G.cn, s + m[0].indexOf(G.cn), [s, e], nr => ({ slug, file, nr, abs: G.ca || '', sub: G.cs ? G.cs.match(/\d+/)[0] : '' }));
+        else if (G.vn) add(s, e, { slug, file, vb: G.vn, abs: G.va || '' });
+        else add(s, e, { slug, file, path: [...G.pn.matchAll(/(Teil|Hauptabschnitt|Abschnitt|Unterabschnitt)s?\s+(\d+[a-z]?)/g)].map(x => x[1] + ' ' + x[2]) });
+      } else if (G.zn) {
+        if (!VZ_LAWS.has(ctx.slug)) continue;
+        const from = s + m[0].indexOf(G.zn);
+        each(G.zn.replace(/-\d+/g, q => ' '.repeat(q.length)), from, [s, e], z => ({ slug: VZ, file: vzFile(z), z }));
+      } else if (G.en) {
+        if (!ctx.anl) { AREF.lastIndex = s + 6; continue; }
+        if (foreignAfter(rest) || /(?:TRGS|DIN|ISO|EN|VDI|TA\s\S+|Technischen\s\S+)\s+[\w-]*\s*$/.test(text.slice(0, s))) { add(s, e, null); continue; }
+        const b4 = ctx.slug === 'bimschv_5_1993' && abbrSlug('4. BImSchV'); // laut Einleitung Nummern des Anhangs 1 der 4. BImSchV
+        each(G.en, s + m[0].indexOf(G.en), [s, e], nr => b4 ? { slug: b4, file: 'anhang_1.html', nr } : { slug: ctx.slug, file: ctx.file, nr });
+      }
+    }
+    return out;
+  }
+  const hashOf = T => { const k = T.z ? 'Z' + T.z : T.nr || (T.vb ? 'V' + T.vb : T.path ? keyOf(T.path) : ''); return k ? '#nr-' + encodeURIComponent(k) : ''; };
+  function anlLink(text, T, ctx) {
+    if (!T) return document.createTextNode(text);
+    if (ctx.anl && T.slug === ctx.slug && T.file === ctx.file) { const r = el('span', { class: 'gx-iref gx-airef' + (text.length > 24 ? ' gx-long' : ''), text }); r._aref = T; return r; }
+    const a = el('a', { href: '/' + T.slug + '/' + T.file + hashOf(T), class: 'gx-ref gx-aref' + (text.length > 24 ? ' gx-long' : ''), text });
+    a._aref = T;
+    return a;
+  }
+  // Gemeinte Stelle in der gerenderten Anlage; from: Verweis in derselben Anlage (für "Abschnitt 1" ohne Teil)
+  function anlTargets(T, art, from) {
+    const q = s => [...art.querySelectorAll(s)];
+    let els = [];
+    if (T.z) return q('[data-z]').filter(x => x.dataset.z.split(' ').includes(T.z)).slice(0, 1);
+    // "Anhang VI Teil 1" ohne eigene Überschrift: Absatz, der so beginnt
+    const part = T.path && !q('.gx-ah[data-path]').length ? q('.gx-abs').filter(x => new RegExp('^\\s*' + T.path[T.path.length - 1] + '\\b').test(x.textContent)) : [];
+    if (part.length === 1 && T.nr) { const l = [...part[0].querySelectorAll('dd[data-nr]')].filter(x => x.dataset.nr === T.nr); if (l.length === 1) return l; }
+    if (T.nr) {
+      els = q('.gx-ent[data-nr]').filter(x => x.dataset.nr === T.nr);
+      if (els.length > 1 && T.path) { const l = els.filter(x => T.path.every(p => (x.dataset.path || '').split('|').includes(p))); if (l.length) els = l; }
+      if (!els.length) {
+        const free = q('dd[data-nr]').filter(x => !x.closest('.gx-ent'));
+        els = free.filter(x => x.dataset.nr === T.nr);
+        if (!els.length && /\./.test(T.nr)) { // "2.1" als Nummer 1 innerhalb der Nummer 2
+          let l = free.filter(x => !x.parentElement.closest('dd'));
+          for (const p of T.nr.split('.')) { els = l.filter(x => x.dataset.nr === p); l = els.flatMap(x => [...x.querySelectorAll('dd[data-nr]')].filter(y => y.parentElement.closest('dd') === x)); }
+        }
+        if (!els.length) els = q('.gx-abs').filter(x => !x.closest('.gx-ent') && new RegExp('^\\s*(?:Nummer\\s+)?' + T.nr.replace(/\./g, '\\.') + '(?:\\.?\\s|\\))').test(x.textContent));
+      }
+      if (els.length !== 1) return [];
+    } else if (T.vb) els = q('.gx-vb').filter(x => x.dataset.vb === T.vb);
+    else if (T.path) {
+      const cur = from && from.closest('[data-path]') ? from.closest('[data-path]').dataset.path.split('|') : [];
+      const last = T.path[T.path.length - 1];
+      const hit = q('.gx-ah[data-path]').map(x => ({ x, p: x.dataset.path.split('|') })).filter(({ p }) => p[p.length - 1] === last && T.path.every(k => p.includes(k)));
+      const near = p => { let i = 0; while (i < p.length && p[i] === cur[i]) i++; return i; };
+      hit.sort((a, b) => near(b.p) - near(a.p));
+      if (hit.length > 1 && near(hit[0].p) === near(hit[1].p)) return [];
+      els = hit.length ? [hit[0].x] : part.length === 1 ? part : [];
+    }
+    if (T.abs) els = els.flatMap(x => { const l = [...x.querySelectorAll('.gx-abs')].filter(y => y.dataset.abs === T.abs); return l.length ? l : [x]; });
+    if (T.sub) els = els.flatMap(x => { const l = [...x.querySelectorAll('dd[data-nr]')].filter(y => y.dataset.nr === T.sub); return l.length === 1 ? l : [x]; });
+    return els;
+  }
+  const keyTarget = (art, key) => key[0] === 'Z' && /^Z\d/.test(key) ? anlTargets({ z: key.slice(1) }, art) : (l => l.length ? l : /^[\d.]+[a-z]?$/.test(key) ? anlTargets({ nr: key }, art) : [])([...art.querySelectorAll('[data-key]')].filter(x => x.dataset.key === key).slice(0, 1));
+  // Verweise ohne Ziel wieder zu Text machen: Anlage gibt es nicht, Verkehrszeichen aufgehoben
+  function tidyAnl(root) {
+    root.querySelectorAll('a.gx-aref').forEach(async a => {
+      const T = a._aref;
+      if (!T) return;
+      const d = await loadToc(T.slug).catch(() => null);
+      if (!d) return;
+      let ok = d.some(x => x.f === T.file);
+      if (!ok && anlPre.has(T.slug)) { T.file = anlReal(T.slug, T.file); ok = d.some(x => x.f === T.file); if (ok) a.setAttribute('href', '/' + T.slug + '/' + T.file + hashOf(T)); }
+      if (ok && T.z) { const n = await normData('/' + T.slug + '/' + T.file); ok = !n || anlTargets(T, artOf(n)).length > 0; }
+      if (!ok) a.replaceWith(...a.childNodes);
+    });
+  }
+  const entName = e => { // "Geschäftsgebühr, soweit …" → "Geschäftsgebühr"
+    const t = ((e.querySelector('.gx-ft') || e).textContent || '').replace(/\s+/g, ' ').trim(), s = t.split(/[,:;(]|\s(?:für|in|im|soweit|bei|über|nach|gegen|vor)\s/)[0].trim();
+    return s.length > 3 && s.length < 46 && /gebühr|pauschale/i.test(s) ? s : '';
+  };
+  // Inhalt der Vorschau: { t: Titel, nodes }
+  function anlPreview(T, d, from) {
+    const art = from && from.closest('.gx-art') && T.file === from.closest('.gx-art').dataset.file && T.slug === d.N.slug ? from.closest('.gx-art') : artOf(d);
+    const els = anlTargets(T, art, from), e0 = els[0], ent = e0 && e0.closest('.gx-ent');
+    const kv = isKV(d.N.slug, d.N.file) && KV[d.N.slug][0], abbr = d.N.lawAbbr;
+    const copy = n => { const c = n.cloneNode(true); c.querySelectorAll('a, .gx-iref').forEach(x => x.replaceWith(...x.childNodes)); c.classList.remove('gx-flash', 'gx-hl'); return c; };
+    if (!e0) return null;
+    if (e0.classList.contains('gx-ah')) {
+      const p = e0.dataset.path, rows = [...art.querySelectorAll('.gx-fe, .gx-ah[data-path]')].filter(x => x !== e0 && (x.dataset.path + '|').startsWith(p + '|'));
+      return { t: [p.split('|').join(' '), kv || abbr].join(' ') + (e0.children[1] ? ' – ' + e0.children[1].textContent : ''), nodes: rows.slice(0, 10).map(x => el('p', { text: x.classList.contains('gx-fe') ? x.dataset.nr + ' ' + (x.querySelector('.gx-ft') || x).textContent.replace(/\s+/g, ' ').trim().slice(0, 110) : x.dataset.t })), more: rows.length > 10 };
+    }
+    if (ent && ent.classList.contains('gx-vb')) return { t: 'Vorbemerkung ' + (ent.dataset.vb ? ent.dataset.vb + ' ' : '') + (kv || abbr), nodes: (e0 === ent ? [...ent.children] : [e0]).map(copy) };
+    if (ent && ent.classList.contains('gx-fe')) {
+      const c = copy(ent), nm = entName(ent);
+      c.querySelector('.gx-fnr').remove();
+      if (e0 !== ent && T.abs) c.querySelectorAll('.gx-an .gx-abs').forEach(x => { if (x.dataset.abs !== T.abs) x.remove(); });
+      return { t: 'Nr. ' + ent.dataset.nr + ' ' + (kv || d.N.bez + ' ' + abbr) + (nm ? ' – ' + nm : ''), nodes: [c] };
+    }
+    const at = d.N.bez + ' ';
+    if (ent && ent.dataset.z) {
+      const c = ent.cells[1], img = c.querySelector('img'), name = c.textContent.replace(/\s+/g, ' ').replace(/^.*?Zeichen\s+[\d.]+/, '').trim();
+      return { t: 'Zeichen ' + (T.z || ent.dataset.z.split(' ')[0]) + ' StVO' + (name ? ' – ' + name : ''), nodes: [el('div', { class: 'gx-pz' }, img ? copy(img) : '', el('div', {}, ...(ent.cells[2] ? [...copy(ent.cells[2]).childNodes] : [])))] };
+    }
+    if (ent) {
+      const nr = ent.dataset.nr, all = [...art.querySelectorAll('tr.gx-ent')], get = n => all.find(x => x.dataset.nr === n), parts = nr.split('.');
+      const line = (x, cls) => { const cs = [...x.cells].slice(1).map(k => copy(k)).filter(k => k.textContent.trim() || k.querySelector('img')); const main = cs.shift(); return el('div', { class: cls || null }, el('b', { text: x.dataset.nr }), el('span', {}, ...(main ? main.childNodes : []), ...cs.flatMap(k => [' · ', el('b', {}, ...k.childNodes)]))); };
+      const up = parts.slice(0, -1).map((p, i) => parts.slice(0, i + 1).join('.')).slice(1).map(get).filter(Boolean);
+      const down = all.filter(x => x.dataset.nr.startsWith(nr + '.'));
+      return { t: at + 'Nr. ' + nr + ' ' + abbr, nodes: [el('div', { class: 'gx-chain' }, ...up.map(x => line(x)), line(ent), ...down.slice(0, 8).map((x, i) => line(x, i ? '' : 'gx-sub')))], more: down.length > 8 };
+    }
+    return { t: at + (T.nr ? 'Nr. ' + T.nr + ' ' : '') + abbr, nodes: els.map(copy) };
   }
 
   // ---------- Vorschau ----------
@@ -1764,7 +2243,7 @@
     return cache.get(url);
   }
   function artOf(d) {
-    if (!d.art) { d.art = el('div', { class: 'gx-art', 'data-file': d.N.file }); d.art.append(...d.nodes.map(n => renderAbsatz(n, { slug: d.N.slug, file: d.N.file }))); }
+    if (!d.art) { d.art = el('div', { class: 'gx-art', 'data-file': d.N.file }); d.art.append(...(d.N.anl ? renderNorm(d.N, { slug: d.N.slug, file: d.N.file }) : d.nodes.map(n => renderAbsatz(n, { slug: d.N.slug, file: d.N.file })))); }
     return d.art;
   }
   // Langer Absatz, und die zitierte Stelle läge hinter dem Ende der Vorschau: dort beginnen ("(1) … 5. Personen, die …")
@@ -1788,6 +2267,7 @@
     return (i >= 0 ? [data.abs[i]] : data.abs.slice(0, 2)).map(x => excerpt(x, null, PMAX));
   }
   async function preview(a) {
+    if (a._aref) { previewAnl(a); return; }
     const url = a._sref ? a.getAttribute('href') : await resolveUrl(new URL(a.getAttribute('href'), location.href).pathname);
     if (url.includes('#')) return; // Stelle in der Gesamtausgabe: keine Vorschau, Klick führt hin
     const data = a._sref || await normData(url);
@@ -1798,13 +2278,25 @@
     const inRight = !!(viewB && viewB.root.contains(a));
     const here = () => { const v = inRight ? viewB : viewA; closePop(); if (v) v.jump = v.jumpFrom(a); if (inRight) viewB.load(url); else navMain(url); };
     const side = () => { closePop(); if (inRight) navMain(url); else openSplit(url); };
+    showPop(a, data.t, shown.map(s => el('p', { text: s })), data.abs.length > shown.length, here, side, inRight);
+  }
+  async function previewAnl(a) {
+    const T = a._aref, base = '/' + T.slug + '/' + T.file;
+    const data = await normData(base);
+    if (!data || !a.matches(':hover')) return;
+    const p = anlPreview(T, data, a) || { t: data.t, nodes: [...artOf(data).children].filter(x => !x.matches('details, .gx-fund, .gx-fh')).slice(0, 3).map(x => el('p', { text: flatText(x).slice(0, 260) + (flatText(x).length > 260 ? ' …' : '') })), more: artOf(data).children.length > 3 };
+    const url = base + hashOf(T), inRight = !!(viewB && viewB.root.contains(a));
+    const here = () => { closePop(); if (a.matches('.gx-iref')) { a.click(); return; } const v = inRight ? viewB : viewA; if (v) v.jump = v.jumpFrom(a); if (inRight) viewB.load(url); else navMain(url); };
+    showPop(a, p.t, p.nodes, p.more, here, () => { closePop(); if (inRight) navMain(url); else openSplit(url); }, inRight, true);
+  }
+  function showPop(a, title, nodes, more, here, side, inRight, wide) {
     const sideLabel = inRight ? 'Links daneben öffnen' : (viewB ? 'Rechts daneben öffnen' : 'Daneben öffnen');
 
     closePop();
-    pop = el('div', { class: 'gx-pop', role: 'dialog' },
-      el('div', { class: 'gx-pop-t', text: data.t }),
-      ...shown.map(s => el('p', { text: s })),
-      data.abs.length > shown.length ? el('p', { class: 'gx-pop-more', text: '…' }) : null,
+    pop = el('div', { class: 'gx-pop' + (wide ? ' gx-pop-anl' : ''), role: 'dialog' },
+      el('div', { class: 'gx-pop-t', text: title }),
+      ...nodes,
+      more ? el('p', { class: 'gx-pop-more', text: '…' }) : null,
       el('div', { class: 'gx-pop-acts' },
         el('button', { type: 'button', class: 'gx-pop-side', text: 'Hier öffnen', onclick: here }),
         el('button', { type: 'button', class: 'gx-pop-side', text: sideLabel, onclick: side })));
@@ -1824,11 +2316,11 @@
 
   // ---------- Normsprung ----------
   // Hauptansicht wechseln, ohne die Seite neu zu laden (Zurück/Vor des Browsers funktioniert weiter)
-  const NORM_RE = /^\/[^/]+\/(?:__|art_)[^/]+\.html$/i;
+  const NORM_RE = /^\/[^/]+\/(?:__|art_|anlage|anhang)[^/]*\.html(?:#nr-[^#]*)?$/i; // #nr-…: Stelle in einer Anlage
   function navMain(url, fromHistory) {
     return resolveUrl(url).then(u => {
-      if (HOME || u.includes('#') || !NORM_RE.test(u)) { location.href = u; return; }
-      if (!fromHistory && u !== location.pathname) history.pushState({ gx: 1 }, '', u);
+      if (HOME || (u.includes('#') && !u.includes('#nr-')) || !NORM_RE.test(u)) { location.href = u; return; }
+      if (!fromHistory && u !== location.pathname + location.hash) history.pushState({ gx: 1 }, '', u);
       viewA.load(u);
     });
   }
@@ -1836,6 +2328,17 @@
     q = q.trim().replace(/§/g, ' ').replace(/\s+/g, ' ').trim();
     if (!q) return null;
     const lawOf = t => { t = t.replace(/^(sgb)\s+([ivx]+)$/i, (m, x, r) => x + ' ' + romNum(r.toUpperCase())); return slugForAbbr(t) || null; };
+    // "3104 vv", "1210 kv gkg", "vorbemerkung 3 vv", "zeichen 325.1", "anlage 1 rvg"
+    let am = q.match(/^(?:(?:verkehrs)?zeichen|vz)\s*(\d{3}(?:\.\d+)?)(?:\s+stvo)?$/i);
+    if (am) return '/' + VZ + '/' + vzFile(am[1]) + '#nr-Z' + am[1];
+    if ((am = q.match(/^(anlage|anhang)\s+(\d+[a-z]?|[ivx]+)(?:\s+(?:nr\.?|nummer)\s*([\d.]+[a-z]?))?(?:\s+(.+))?$/i))) {
+      const sl = am[4] ? lawOf(am[4]) : defSlug;
+      return sl ? '/' + sl + '/' + anlFileOf(/^anh/i.test(am[1]) ? 'Anhang' : 'Anlage', am[2]) + (am[3] ? '#nr-' + am[3] : '') : null;
+    }
+    if ((am = q.match(/^(?:nr\.?\s*|(vorbemerkung|vorbem\.?|vorb\.?)\s*)?(\d[\d.]*)\s*(vv|kv)?(?:\s+(\S+))?$/i)) && (am[1] || !/\./.test(am[2]))) {
+      const sl = am[4] ? lawOf(am[4]) : am[3] ? (/vv/i.test(am[3]) ? 'rvg' : KV[defSlug] && defSlug !== 'rvg' ? defSlug : 'gkg_2004') : defSlug;
+      if (KV[sl] && (am[1] || am[3] || +am[2] >= (sl === 'gvkostg' ? 100 : 200))) return '/' + sl + '/' + KV[sl][1] + '#nr-' + (am[1] ? 'V' : '') + am[2];
+    }
     // ganzes Gesetz ("sgb 5", "kwg")
     const whole = lawOf(q);
     if (whole && (!LAWIDX || LAWIDX.slugs.has(whole))) return '/' + whole + '/index.html';
@@ -1863,13 +2366,17 @@
     const slug = url.split('/').filter(Boolean).slice(-2)[0];
     let lawName = h1.childNodes[0] ? h1.childNodes[0].textContent.trim() : slug.toUpperCase();
     let lawAbbr = (lawName.match(/\(([^)]+)\)\s*$/) || [])[1];
+    const la = lawAbbr && lawAbbr.match(/^(.+?)\s+[-–—]\s+((?:\d+\.\s)?[A-ZÄÖÜ][A-Za-zÄÖÜäöü-]*[A-ZÄÖÜ][A-Za-z]*)$/); // "(Rechtsanwaltsvergütungsgesetz - RVG)"
+    if (la) { lawAbbr = la[2]; lawName = la[1] + ' (' + la[2] + ')'; }
     if (!lawAbbr) { lawAbbr = REV[slug] || slug.toUpperCase(); lawName += ' (' + lawAbbr + ')'; }
     const pick = sel => { const a = doc.querySelector(sel); return a ? new URL(a.getAttribute('href'), location.origin + url).pathname : null; };
+    const file = url.split('/').pop(), anl = isAnl(file) && body, te = h1.querySelector('.jnentitel');
+    const at = isAnl(file) ? anlTit(te ? brText(te) : '') : null;
     return {
-      url, slug, file: url.split('/').pop(), lawName, lawAbbr,
+      url, slug, file, lawName, lawAbbr, anl, zu: at ? at.zu : '',
       bez: ((h1.querySelector('.jnenbez') || {}).textContent || '').trim(),
-      tit: ((h1.querySelector('.jnentitel') || {}).textContent || '').trim(),
-      abs: body ? [...body.querySelectorAll(':scope > div > .jurAbsatz')].filter(n => !emptyAbs(n)) : [],
+      tit: at ? at.tit : ((te || {}).textContent || '').trim(),
+      abs: anl ? (emptyAbs(body) && !body.querySelector('img') ? [] : [body]) : body ? [...body.querySelectorAll(':scope > div > .jurAbsatz')].filter(n => !emptyAbs(n)) : [],
       notes: body ? [...body.querySelectorAll('dl.footnotes dd')].map(dd => dd.cloneNode(true)) : [],
       prev: pick('#blaettern_zurueck a'), next: pick('#blaettern_weiter a')
     };
@@ -2108,7 +2615,7 @@
         if (a.classList.contains('gx-off')) return;
         closePop();
         const href = a.getAttribute('href');
-        if (href && href !== '#') { const j = v.jumpFrom(a); resolveUrl(new URL(href, location.origin + (v.url || '/')).pathname).then(u => { v.jump = j; v.load(u); }); }
+        if (href && href !== '#') { const j = v.jumpFrom(a); resolveUrl(new URL(href, location.origin + (v.url || '/')).pathname).then(u => { v.jump = j; v.load(u + (/#nr-/.test(href) ? href.slice(href.indexOf('#')) : '')); }); }
       });
     }
     v.root.append(el('div', { class: 'gx-vbody' }, v.nav, v.col));
@@ -2187,6 +2694,7 @@
 
     // Sprung über einen Verweis (Abschnitts- und Gesamtansicht): Ziel hervorheben, daneben bleibt ein Knopf zurück zum Verweis
     v.jumpFrom = a => {
+      v.aim = a._aref || null;
       const art = a.matches('.gx-ref') && a.closest('.gx-art');
       if (!art || !v.N || MODE(v) === 'norm') return null;
       const file = art.dataset.file, b = v.lastJump;
@@ -2228,8 +2736,62 @@
       wait();
     };
 
+    // Stelle in einer Anlage ("3104") anspringen und hervorheben
+    v.toKey = key => {
+      const T = v.aim, els = T && hashOf(T) === '#nr-' + encodeURIComponent(key) ? anlTargets(T, v.article) : keyTarget(v.article, key);
+      v.aim = null;
+      if (!els.length) return;
+      v.focus = els[0]; v.userScrolled = false; v.toCurrent(); flash(els); if (v.anlSpy) v.anlSpy();
+    };
+    // Gliederung und Nummern der geöffneten Anlage unter ihrem Eintrag im Inhaltsverzeichnis; die Zeile der obersten sichtbaren Stelle ist markiert
+    v.anlToc = () => {
+      v.toc.querySelectorAll('.gx-sub').forEach(x => x.remove());
+      v.anlSpy = null;
+      const art = v.article, N = v.N;
+      if (!art || !isAnl(art.dataset.file)) return;
+      const base = '/' + N.slug + '/' + art.dataset.file, own = [...v.toc.querySelectorAll('.gx-n')].find(x => x.getAttribute('href') === base);
+      if (!own) return;
+      const marks = [...art.querySelectorAll('.gx-ah[data-key], .gx-fe, tr.gx-ent')].filter(x => x.matches('.gx-ah') || (x.closest('.gx-signs') ? x.dataset.z : (x.dataset.nr.match(/\./g) || []).length < 2));
+      if (marks.length < 3) return;
+      const tops = marks.filter(x => x.matches('.gx-ah')).map(x => +x.dataset.lev), min = Math.min(...tops);
+      const rows = marks.map(x => {
+        const href = base + '#nr-' + encodeURIComponent(x.dataset.key);
+        const go = e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); v.focus = x; v.userScrolled = false; v.toCurrent(); if (v.anlSpy) v.anlSpy(); if (isMain) history.replaceState(history.state, '', href); };
+        let r;
+        if (x.matches('.gx-ah')) { const lv = 1 + Math.min(2, [...new Set(tops)].filter(t => t < +x.dataset.lev).length); r = el('a', { class: 'gx-g gx-sub gx-l' + (tops.length ? lv : 1), href, text: x.dataset.t, title: x.dataset.t, onclick: go }); }
+        else {
+          const c = x.matches('tr') ? [...x.cells].slice(1).find(k => k.textContent.trim()) : x.querySelector('.gx-ft'), t = c ? brText(c) : '', z = x.dataset.z;
+          const name = z ? t.replace(/^.*Zeichen\s+[\d.]+\s*/, '') : t;
+          if (z || x.matches('.gx-fe') || !/^\d+$/.test(x.dataset.nr) || !x.querySelector('b')) r = el('a', { class: 'gx-n gx-sub', href, title: (z ? 'Zeichen ' + z : x.dataset.nr) + ' ' + name, onclick: go }, el('span', { class: 'gx-no', text: z ? 'Z ' + z.split(' ')[0] : x.dataset.nr }), name.slice(0, 90));
+          else r = el('a', { class: 'gx-g gx-sub gx-l2', href, text: x.dataset.nr + ' · ' + t, onclick: go });
+        }
+        return r;
+      });
+      own.after(...rows);
+      let cur = -1;
+      v.anlSpy = () => {
+        if (v.article !== art || !art.isConnected) return;
+        const top = v.topY() + 24, f = !v.userScrolled && v.focus && v.focus.closest('.gx-fe, .gx-ah, tr.gx-ent');
+        let lo = 0, hi = marks.length - 1;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (marks[mid].getBoundingClientRect().top <= top) lo = mid; else hi = mid - 1; }
+        if (f && marks.includes(f)) lo = marks.indexOf(f);
+        if (lo === cur) return;
+        if (cur >= 0) rows[cur].classList.remove('gx-cur', 'gx-gcur');
+        cur = lo;
+        rows[cur].classList.add(rows[cur].matches('.gx-g') ? 'gx-gcur' : 'gx-cur');
+        v.showRow(v.toc, rows[cur]);
+        const p = (marks[cur].dataset.path || '').split('|').filter(Boolean);
+        v.crumb.textContent = [N.lawAbbr, art.dataset.bez, ...p].join(' › '); v.crumb.title = '';
+      };
+      v.anlSpy();
+    };
+    let anlRaf = 0;
+    v.main.addEventListener('scroll', () => { if (v.anlSpy && !anlRaf) anlRaf = requestAnimationFrame(() => { anlRaf = 0; if (v.anlSpy) v.anlSpy(); }); }, { passive: true });
+
     // Norm laden und anzeigen (Hauptansicht: aus der Seite selbst)
     v.load = async (url, doc, force) => {
+      const at = decodeURIComponent((url.match(/#nr-(.+)$/) || (doc && isMain && location.hash.match(/^#nr-(.+)$/)) || [])[1] || '');
+      url = url.replace(/#.*$/, '');
       const jump = v.jump; v.jump = null;
       const q = v.pendingQ; v.pendingQ = null;
       // Norm steht schon in der angezeigten Abschnittsansicht: nur dorthin springen
@@ -2243,8 +2805,10 @@
         if (isMain) document.title = sib.dataset.title || document.title;
         else sessionStorage.setItem('gx-pane', url);
         v.userScrolled = false; v.toCurrent();
-        if (jump) v.arrive(jump);
         if (MODE(v) === 'gesetz' && v.syncToc) v.syncToc(file);
+        if (sib._n && v.fill) v.fill(sib);
+        v.anlToc();
+        if (jump) v.arrive(jump); else if (at) v.toKey(at);
         return;
       }
       v.syncToc = null; v.stepNorm = null; v.fill = null;
@@ -2269,8 +2833,8 @@
       drawLawBar();
       if (isMain) document.title = (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '');
       v.article = el('article', { class: 'gx-art gx-cur-norm' + (N.abs.length ? '' : ' gx-gone'), 'data-file': N.file, 'data-bez': N.bez, 'data-law': N.lawAbbr, 'data-title': (N.bez + ' ' + N.lawAbbr).trim() + (N.tit ? ' – ' + N.tit : '') },
-        normHead(N.bez, N.lawAbbr, N.tit),
-        el('div', { class: 'gx-text' }, ...N.abs.map(n => renderAbsatz(n, ctx))));
+        normHead(N.bez, N.lawAbbr, N.tit, null, N.zu, N.slug),
+        el('div', { class: 'gx-text' }, ...renderNorm(N, ctx)));
       if (N.notes.length) v.article.append(notesEl(N.notes));
       v.stream.replaceChildren(v.article);
       v.main.scrollTop = 0;
@@ -2279,7 +2843,7 @@
       tidyRefs(v.article, N.slug);
       markDefs(v.article, N.slug, N.lawAbbr);
       if (v.focus) v.toCurrent();
-      if (jump) v.arrive(jump);
+      if (jump) v.arrive(jump); else if (at) v.toKey(at);
       v.setTargets(N.prev, N.next);
       v.crumb.textContent = N.lawAbbr;
       v.groupLabel.textContent = '';
@@ -2304,6 +2868,7 @@
         let node;
         if (it.h != null) {
           const k = kindOf(it.h);
+          if (it.top) stack.length = 0;
           // gleiche Ebene oder deren Unter-Ebene (z. B. Untertitel, wenn ein neuer Titel kommt) schließen
           const i = stack.findIndex(s => s.k === k || s.k.toLowerCase() === 'unter' + k.toLowerCase());
           if (i >= 0) stack.length = i;
@@ -2333,6 +2898,7 @@
         const st = [];
         for (let j = 0; j < k; j++) if (d[j].h != null) {
           const kk = kindOf(d[j].h);
+          if (d[j].top) st.length = 0;
           const i = st.findIndex(x => x.k === kk || x.k.toLowerCase() === 'unter' + kk.toLowerCase());
           if (i >= 0) st.length = i;
           st.push({ k: kk, h: d[j].h, n: d[j].n });
@@ -2374,9 +2940,10 @@
       const short = f => { const x = d.find(i => i.f === f); return x ? splitEntry(x.x)[0] : null; };
       const [ga, gb] = groupBounds(d, curIdx);
       let hIdx = -1; for (let k = ga - 1; k >= 0; k--) if (d[k].h != null) { hIdx = k; break; }
-      const grp = hIdx >= 0 ? d[hIdx] : null;
-      const sec = /^Art/.test(d[ga].x) ? 'Art. ' : '§§ ';
-      const range = ga === gb ? short(d[ga].f) : sec + d[ga].x.split(' ')[1] + '–' + splitEntry(d[gb].x)[0].split(/\s+/).pop();
+      let grp = hIdx >= 0 ? d[hIdx] : null;
+      if (grp && grp.top) grp = { h: ga === gb ? '' : grp.h, n: '' };
+      const sec = /^Art/.test(d[ga].x) ? 'Art. ' : /^An/.test(d[ga].x) ? '' : '§§ ';
+      const range = ga === gb ? short(d[ga].f) : !sec ? splitEntry(d[ga].x)[0].split(' ').slice(1).join(' ') + '–' + splitEntry(d[gb].x)[0].split(' ').slice(1).join(' ') : sec + d[ga].x.split(' ')[1] + '–' + splitEntry(d[gb].x)[0].split(/\s+/).pop();
       v.groupLabel.textContent = [grp && grp.h, grp && grp.n, range].filter(Boolean).join(' · ');
 
       // Hervorhebung im Inhaltsverzeichnis: im Abschnittsmodus der Abschnitt, sonst die Norm
@@ -2405,8 +2972,9 @@
       } else {
         const pl = N.prev && short(N.prev.split('/').pop()), nl = N.next && short(N.next.split('/').pop());
         v.setTargets(N.prev, N.next, pl ? 'Vorherige Norm: ' + pl : null, nl ? 'Nächste Norm: ' + nl : null);
-        v.groupLabel.textContent = [grp && grp.h, grp && grp.n].filter(Boolean).join(' · ') || N.lawAbbr;
+        v.groupLabel.textContent = (N.anl ? [N.bez, N.tit] : [grp && grp.h, grp && grp.n]).filter(Boolean).join(' · ') || N.lawAbbr;
       }
+      v.anlToc();
     };
     return v;
   }
@@ -2427,7 +2995,7 @@
       const [eb, et] = splitEntry(entry.x);
       const gone = /^\(?weggefallen\)?$|^\(?aufgehoben\)?$/i.test(et.trim());
       const sec = el('section', { class: 'gx-art gx-sib' + (gone ? ' gx-gone' : ''), 'data-file': f, 'data-bez': eb, 'data-law': N.lawAbbr, 'data-title': eb + ' ' + N.lawAbbr + ' – ' + et },
-        normHead(eb, N.lawAbbr, et, base + f),
+        normHead(eb, N.lawAbbr, et, base + f, isAnl(f) ? anlTit(entry.x.slice(eb.length)).zu : '', N.slug),
         gone ? null : el('div', { class: 'gx-text gx-loading', text: '…' }));
       boxes.push(sec);
       return gone ? null : { f, sec };
@@ -2447,7 +3015,7 @@
           const n = parseNorm(await fetchDoc(base + s.f), base + s.f);
           if (!n || !n.abs.length) { s.sec.classList.add('gx-gone'); s.sec.querySelector('.gx-loading').remove(); continue; }
           const ctx = { slug: n.slug, file: n.file };
-          s.sec.querySelector('.gx-loading').replaceWith(el('div', { class: 'gx-text' }, ...n.abs.map(x => renderAbsatz(x, ctx))));
+          s.sec.querySelector('.gx-loading').replaceWith(el('div', { class: 'gx-text' }, ...renderNorm(n, ctx)));
           tidyRefs(s.sec, n.slug);
           markDefs(s.sec, n.slug, N.lawAbbr);
         } catch (e) {
@@ -2475,11 +3043,12 @@
     }), { root: v.main, rootMargin: '1500px 0px' });
     const fill = sec => {
       const n = sec._n; if (!n) return; sec._n = null;
-      const abs = [...n.querySelectorAll('.jnhtml > div > .jurAbsatz')].filter(x => !emptyAbs(x));
+      const an = isAnl(sec.dataset.file) && n.querySelector('.jnhtml');
+      const abs = an ? (emptyAbs(an) && !an.querySelector('img') ? [] : [an]) : [...n.querySelectorAll('.jnhtml > div > .jurAbsatz')].filter(x => !emptyAbs(x));
       const ph = sec.querySelector('.gx-loading');
       if (!abs.length) { sec.classList.add('gx-gone'); if (ph) ph.remove(); return; }
       const ctx = { slug: N.slug, file: sec.dataset.file };
-      ph.replaceWith(el('div', { class: 'gx-text' }, ...abs.map(x => renderAbsatz(x, ctx))));
+      ph.replaceWith(el('div', { class: 'gx-text' }, ...(an ? renderAnl(an, ctx) : abs.map(x => renderAbsatz(x, ctx)))));
       tidyRefs(sec, N.slug);
       markDefs(sec, N.slug, N.lawAbbr);
     };
@@ -2501,13 +3070,14 @@
       if (/^Art/.test(bez)) art = null;
       else if (art && /^§\s*\S+$/.test(bez)) { file = 'art_' + art + '__' + bez.replace(/^§\s*/, '') + '.html'; bez = 'Art ' + art + ' ' + bez; }
       if (!file) continue;
+      file = anlReal(N.slug, file);
       if (file === N.file) { out.push(v.article); continue; }
-      const tit = ((n.querySelector('.jnentitel') || {}).textContent || '').replace(/\s+/g, ' ').trim();
+      const te = n.querySelector('.jnentitel'), tit = te ? brText(te) : '';
       const len = (n.querySelector('.jnhtml') || n).textContent.length;
       const ph = el('div', { class: 'gx-text gx-loading' });
       ph.style.minHeight = Math.min(4000, Math.round(len / 90) * 24 + 8) + 'px';
       const sec = el('section', { class: 'gx-art gx-sib', 'data-file': file, 'data-bez': bez, 'data-law': N.lawAbbr, 'data-title': bez + ' ' + N.lawAbbr + (tit ? ' – ' + tit : '') },
-        normHead(bez, N.lawAbbr, tit, base + file), ph);
+        normHead(bez, N.lawAbbr, tit, base + file, '', N.slug), ph);
       sec._n = n;
       out.push(sec);
     }
@@ -2604,7 +3174,7 @@
 
     docCache.set(location.pathname, Promise.resolve(srcDoc));
     viewA.load(location.pathname, srcDoc);
-    window.addEventListener('popstate', () => { if (NORM_RE.test(location.pathname)) navMain(location.pathname, true); });
+    window.addEventListener('popstate', () => { if (NORM_RE.test(location.pathname)) navMain(location.pathname + (/^#nr-/.test(location.hash) ? location.hash : ''), true); });
 
     // Normeninterne Verweise: gemeinte Stelle einfärben
     let hl = [];
@@ -2654,13 +3224,13 @@
 
     // Vorschau bei Hover
     document.body.addEventListener('mouseover', e => {
-      const a = e.target.closest && e.target.closest('a.gx-ref');
+      const a = e.target.closest && e.target.closest('a.gx-ref, .gx-airef');
       if (!a) return;
       clearTimeout(popTimer); clearTimeout(hideTimer);
       popTimer = setTimeout(() => preview(a), 250);
     });
     document.body.addEventListener('mouseout', e => {
-      const a = e.target.closest && e.target.closest('a.gx-ref');
+      const a = e.target.closest && e.target.closest('a.gx-ref, .gx-airef');
       if (!a) return;
       clearTimeout(popTimer);
       hideTimer = setTimeout(closePop, 200);
@@ -2672,25 +3242,25 @@
       if (a.classList.contains('gx-off')) { e.preventDefault(); return; }
       if (e.altKey && viewA.root.contains(a) && a.matches(".gx-ref, .gx-n, .gx-g")) {
         e.preventDefault(); closePop();
-        resolveUrl(new URL(a.getAttribute('href'), location.href).pathname).then(u => openSplit(u));
+        resolveUrl(new URL(a.getAttribute('href'), location.href).pathname).then(u => openSplit(u + (a._aref ? hashOf(a._aref) : '')));
         return;
       }
       // Normlinks in der Hauptansicht ohne Neuladen öffnen (⌘/Strg/⇧ behalten ihr übliches Verhalten)
       if (viewA.root.contains(a) && a !== viewA.lawEl && !e.metaKey && !e.ctrlKey && !e.shiftKey && a.getAttribute('href') && a.getAttribute('href') !== '#') {
         const u = new URL(a.getAttribute('href'), location.href);
-        if (u.host === location.host && NORM_RE.test(u.pathname) && !u.hash) { e.preventDefault(); closePop(); viewA.jump = viewA.jumpFrom(a); navMain(u.pathname); }
+        if (u.host === location.host && NORM_RE.test(u.pathname) && (!u.hash || /^#nr-/.test(u.hash))) { e.preventDefault(); closePop(); viewA.jump = viewA.jumpFrom(a); navMain(u.pathname + u.hash); }
       }
     });
 
     // Zitat kopieren
     document.body.addEventListener('click', e => {
-      const mark = e.target.closest && document.body.classList.contains('gx-cite') && e.target.closest('.gx-art .gx-s, .gx-art .gx-num, .gx-art dt');
+      const mark = e.target.closest && document.body.classList.contains('gx-cite') && e.target.closest('.gx-art .gx-s, .gx-art .gx-num, .gx-art dt, .gx-art .gx-fnr, .gx-art .gx-tnr');
       if (!mark) return;
       const c = citeOf(mark);
       if (!c) return;
       e.preventDefault();
       copyText(c.text).then(ok => toast(ok ? 'Kopiert: ' + c.text : c.text));
-      const target = mark.classList.contains('gx-s') ? mark.closest('.gx-sen') : mark.tagName === 'DT' ? mark.nextElementSibling : mark.classList.contains('gx-nb') ? mark : mark.closest('.gx-abs');
+      const target = mark.classList.contains('gx-s') ? mark.closest('.gx-sen') : mark.tagName === 'DT' ? mark.nextElementSibling : mark.matches('.gx-fnr, .gx-tnr') ? mark.closest('.gx-ent') : mark.classList.contains('gx-nb') ? mark : mark.closest('.gx-abs');
       target.classList.add('gx-flash'); setTimeout(() => target.classList.remove('gx-flash'), 900);
       if (viewA.root.contains(mark) && c.file) history.replaceState(history.state, '', lawBaseOf(viewA) + c.file + (c.hash ? '#' + c.hash : ''));
     });
@@ -3109,11 +3679,14 @@
   }
 
   // Kopf einer Norm: "§ 326 BGB" und darunter der Titel, zentriert
-  function normHead(bez, abbr, tit, href) {
+  function normHead(bez, abbr, tit, href, zu, slug) {
     const h = el(href ? 'h2' : 'h1', { class: 'gx-nh' });
     const first = nbsp((bez + ' ' + abbr).trim());
     h.append(el('span', { class: 'gx-nb', text: first }));
+    const at = ANL_BEZ.test(bez) && tit ? anlTit(tit) : null;
+    if (at) tit = at.tit;
     if (tit) h.append(el('span', { text: nbsp(tit) }));
+    if (zu || (at && at.zu)) h.append(el('span', { class: 'gx-nzu' }, linkify(nbsp(zu || at.zu), slug ? { slug, file: '' } : null)));
     return h;
   }
 
@@ -3410,6 +3983,40 @@ div.gx-hl,dd.gx-hl{box-shadow:0 0 0 6px var(--hlt)}
 .gx-complex .jurAbsatz{margin:0}
 .gx-complex table{border-collapse:collapse;font-size:12px;display:block;overflow-x:auto}
 .gx-complex td,.gx-complex th{border:1px solid var(--boxline);padding:4px 8px;vertical-align:top}
+/* Anlagen */
+.gx-nh .gx-nzu{font-weight:400;font-size:12px;color:var(--mute)}
+.gx-ah{text-align:center;font-weight:700;color:var(--head);line-height:1.4;margin:10px 0 0;text-wrap:balance}.gx-ah span{display:block}
+.gx-ah0,.gx-ah1{font-size:13.5px}.gx-ah0{margin-top:22px}.gx-ah3{font-weight:600;font-style:italic}.gx-ah4{font-weight:600;font-style:italic}.gx-ahx{text-align:center;font-weight:700;color:var(--head)}
+.gx-text>:first-child.gx-ah{margin-top:0}
+.gx-fh,.gx-fe{--fees:1;display:grid;grid-template-columns:54px minmax(0,1fr) repeat(var(--fees),minmax(84px,118px));gap:0 14px}
+.gx-fh{font-size:11.5px;line-height:1.35;color:var(--mute);align-items:end;margin-bottom:-6px}.gx-fg{text-align:right}
+.gx-fe{border-top:1px solid var(--boxline);padding:11px 0 0;row-gap:7px;scroll-margin:80px}.gx-fnr,.gx-fe .gx-fg{font-weight:600;color:var(--head);font-variant-numeric:tabular-nums}
+.gx-fnr{grid-column:1}.gx-ft{grid-column:2;display:flex;flex-direction:column;gap:6px}.gx-an{font-size:12.5px}
+.gx-fe .gx-fg{align-self:end}.gx-vb>:first-child i:first-child{font-style:normal;font-weight:600;color:var(--head)}.gx-vb{display:flex;flex-direction:column;gap:6px;margin:4px 0}
+.gx-fund{font-size:11px;color:var(--faint);margin-top:8px}
+.gx-airef{color:var(--link);text-decoration:underline;text-decoration-color:var(--ul);white-space:nowrap}.gx-airef.gx-long,.gx-aref.gx-long{white-space:normal}
+.gx-tc{text-align:center}
+.gx-tabw{overflow-x:auto}.gx-art .gx-tab{display:table;width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.45}
+.gx-art .gx-tab td,.gx-art .gx-tab th{border:0;border-top:1px solid var(--boxline);padding:8px 8px;vertical-align:top;text-align:left;overflow-wrap:break-word}
+.gx-art .gx-tab td:first-child,.gx-art .gx-tab th:first-child{padding-left:0}.gx-art .gx-tab td:last-child,.gx-art .gx-tab th:last-child{padding-right:0}
+.gx-art .gx-tab th{font-weight:400;font-size:11.5px;color:var(--mute);vertical-align:bottom;border-top:0;padding-bottom:6px}
+.gx-art .gx-tab .gx-tc{text-align:center}.gx-art .gx-tab .gx-tr{text-align:right}
+.gx-art .gx-tab .gx-tnr{font-weight:600;color:var(--head);white-space:nowrap;font-variant-numeric:tabular-nums}
+.gx-art .gx-tab .gx-trh td{padding:20px 0 10px;font-weight:700;color:var(--head)}
+.gx-art .gx-bare td{border:0;padding:3px 8px 3px 0}
+.gx-tab dl,.gx-pz dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:4px 0 6px}.gx-tab dt,.gx-pz dt{color:var(--faint)}.gx-tab dd,.gx-pz dd{margin:0}
+.gx-img{max-width:100%;height:auto;vertical-align:middle}[data-gx-theme="dark"] .gx-img{background:#fff;border-radius:4px;padding:3px}
+.gx-art .gx-signs .gx-sign{text-align:center;width:190px;color:var(--mute);font-size:12px}.gx-sign .gx-img{display:block;margin:6px auto;max-height:110px}
+tr.gx-flash{box-shadow:none}
+.gx-g.gx-sub{margin-top:10px}
+.gx-pop.gx-pop-anl{width:480px}.gx-pop .gx-fe{border:0;padding:0 0 8px;grid-template-columns:minmax(0,1fr) repeat(var(--fees),auto)}.gx-pop .gx-ft{grid-column:1}.gx-pop .gx-an{grid-column:1/-1;font-size:12px}.gx-pop .gx-fg{grid-column:auto!important}
+.gx-pop .gx-abs{margin:0}.gx-pop .gx-complex dl{gap:4px 8px;margin:4px 0}.gx-pop>.gx-abs{margin-bottom:8px}
+.gx-chain{display:grid;gap:7px;margin-bottom:10px}.gx-chain>div{display:grid;grid-template-columns:52px 1fr;gap:8px}.gx-chain b{color:var(--head)}.gx-chain .gx-sub{border-top:1px solid var(--boxline);padding-top:7px}
+.gx-pz{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;margin-bottom:10px}.gx-pz .gx-img{max-width:110px;max-height:110px}
+.gx-sign br{display:none}
+.gx-complex table:not(.gx-tab),.gx-complex table:not(.gx-tab) td,.gx-complex table:not(.gx-tab) th{border-color:var(--boxline)!important}
+.gx-text:has(>.gx-fe){container-type:inline-size}
+@container (max-width:460px){.gx-text>.gx-fh,.gx-text>.gx-fe{grid-template-columns:40px minmax(0,1fr) repeat(var(--fees),76px);column-gap:10px}.gx-text>.gx-fe .gx-an{grid-column:2/-1}}
 .gx-note{margin-top:16px;font-size:11px;color:var(--faint);line-height:1.5}
 .gx-note summary{cursor:pointer;width:max-content}
 .gx-note dd{margin:8px 0 0}
