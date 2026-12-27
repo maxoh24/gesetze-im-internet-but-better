@@ -4015,6 +4015,8 @@ tr.gx-flash{box-shadow:none}
 .gx-pz{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;margin-bottom:10px}.gx-pz .gx-img{max-width:110px;max-height:110px}
 .gx-sign br{display:none}
 .gx-complex table:not(.gx-tab),.gx-complex table:not(.gx-tab) td,.gx-complex table:not(.gx-tab) th{border-color:var(--boxline)!important}
+.gx-text:has(>.gx-fe){container-type:inline-size}
+@container (max-width:460px){.gx-text>.gx-fh,.gx-text>.gx-fe{grid-template-columns:40px minmax(0,1fr) repeat(var(--fees),76px);column-gap:10px}.gx-text>.gx-fe .gx-an{grid-column:2/-1}}
 .gx-note{margin-top:16px;font-size:11px;color:var(--faint);line-height:1.5}
 .gx-note summary{cursor:pointer;width:max-content}
 .gx-note dd{margin:8px 0 0}
