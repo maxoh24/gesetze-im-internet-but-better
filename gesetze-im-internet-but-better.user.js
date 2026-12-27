@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.7.1
+// @version      1.7.2
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.7.2', neu: [], fix: true },
     { v: '1.7.1', neu: [] },
     { v: '1.7.0', neu: [
       'Neue Übersichtsseite: das Inhaltsverzeichnis eines Gesetzes zum Auf- und Zuklappen. Ein Klick auf den Namen eines Gesetzes führt dorthin.',
@@ -1067,10 +1068,49 @@
     if (ref.dataset.ins) t = t.flatMap(dd => { const x = dd.tagName === 'DD' ? pick([...dd.querySelectorAll('.gx-isen')].filter(k => k.closest('dd') === dd), 'satz', ref.dataset.ins) : []; return x.length ? x : [dd]; });
     return cutHalf(t, hs);
   }
+  // Anlagen zählen Absätze und Nummern oft in jedem Unterabschnitt neu ("1.6", "1.7"): nur die Blöcke, in denen der Verweis steht
+  const anlTitle = b => b.matches('.gx-ah') || (!b.dataset.abs && /^\s*\d+(?:\.\d+)+(?=[\sA-ZÄÖÜ])/.test(b.textContent));
+  function anlScope(at, art) {
+    const bl = [...art.querySelectorAll('.gx-abs, .gx-ah')];
+    let i = bl.length - 1;
+    while (i > 0 && bl[i] !== at && !bl[i].contains(at) && !(bl[i].compareDocumentPosition(at) & 4)) i--;
+    // zurück bis zur Überschrift oder zu der Stelle, an der die Zählung neu beginnt; vorwärts ebenso
+    const up = (x, y) => parseInt(x, 10) < parseInt(y, 10) || (parseInt(x, 10) === parseInt(y, 10) && x < y);
+    let lo = bl[i] && bl[i].dataset.abs, hi = lo, a = i, z = i + 1;
+    while (a > 0 && !anlTitle(bl[a])) {
+      const n = bl[a - 1].dataset.abs;
+      if (bl[a - 1].matches('.gx-ah') || (n && lo && !up(n, lo)) || (!n && lo === '1' && !anlTitle(bl[a - 1]))) break;
+      if (n) lo = n;
+      a--;
+    }
+    for (; z < bl.length && !anlTitle(bl[z]); z++) { const n = bl[z].dataset.abs; if (n && hi && !up(hi, n)) break; if (n) hi = n; }
+    return bl.slice(a, z).filter(b => b.matches('.gx-abs'));
+  }
   function unitTargets(ref, art) {
     art = art || ref.closest('.gx-art');
     if (!art) return [];
-    const all = [...art.querySelectorAll('.gx-abs')];
+    if (!isAnl(art.dataset.file) || !art.contains(ref) || ref.closest('.gx-ent')) return unitsIn(ref, art, [...art.querySelectorAll('.gx-abs')]);
+    // "Nummer 3" als Gliederung des Anhangs; steht davor im selben Absatz eine Aufzählung mit dieser Nummer, ist sie gemeint
+    if (ref.dataset.inr && !ref.dataset.iabs && !ref.dataset.isatz) {
+      const heads = pick([...art.querySelectorAll('.gx-ah[data-nr]')], 'nr', ref.dataset.inr), own = ref.closest('.gx-abs');
+      const list = own && [...own.querySelectorAll('dd[data-nr]')].some(d => d.dataset.nr === ref.dataset.inr.split(/[,-]/)[0] && (d.compareDocumentPosition(ref) & 4) && !d.contains(ref));
+      if (heads.length && !list) return heads;
+    }
+    // "Nummer 5.3 Absatz 7", "Absatz 7 der Nummer 5.3": der Absatz steht dort
+    let at = ref;
+    if (ref.dataset.iabs) {
+      const p = ref.previousSibling, n = ref.nextSibling;
+      const by = p && p.nodeType === 3 && /^\s+$/.test(p.data) ? p.previousSibling : n && n.nodeType === 3 && /^\s+der\s+$/.test(n.data) ? n.nextSibling : null;
+      if (by && by.nodeType === 1 && by.matches('.gx-iref') && (by._aref || by.dataset.inr)) { const t = irefTargets(by)[0]; if (t) at = t.closest('.gx-abs, .gx-ah') || t; }
+    }
+    const D = ref.dataset, l = unitsIn(ref, art, anlScope(at, art));
+    const one = !D.isatz && !/[,-]/.test(D.ilit || D.inr || D.iabs || ''); // eine einzelne Angabe mit mehreren Treffern ist nicht zuzuordnen
+    if (l.length) return one && l.length > 1 ? [] : l;
+    if (D.iabs) return [];
+    const all = unitsIn(ref, art, [...art.querySelectorAll('.gx-abs')]);
+    return all.length === 1 ? all : [];
+  }
+  function unitsIn(ref, art, all) {
     let absEls = ref.dataset.iabs ? pick(all, 'abs', ref.dataset.iabs) : all.filter(e => (e.dataset.abs || '') === (ref.dataset.cabs || ''));
     // Norm ohne Absatzzählung: "Satz 2" meint den einzigen Absatz
     if (!absEls.length && !ref.dataset.iabs) absEls = all.slice(0, 1);
@@ -1865,6 +1905,9 @@
         const nx = nodes.slice(i + 1).find(k => !blank(k));
         if (nx && nx.nodeType === 3 && /^\s*\(\d+[a-z]?\)\s/.test(nx.data)) { flush(); return; }
       }
+      // "2.1 Titel" als Aufzählung, unmittelbar danach "(1) …": eigener Absatz
+      const pv = n.nodeType === 3 && /^\s*\(\d+[a-z]?\)\s/.test(n.data) && cur.filter(k => !blank(k)).pop();
+      if (pv && pv.tagName === 'DL') flush();
       cur.push(n);
     });
     flush();
@@ -1889,10 +1932,17 @@
     const m = txt.match(HK);
     if (!m) return null;
     const lev = HLEV.indexOf(m[1]);
-    st.path = [...st.path.filter(p => HLEV.indexOf(p.split(' ')[0]) < lev), m[1] + ' ' + m[2]];
+    st.path = [...st.path.filter(p => !/^Nummer /.test(p) && HLEV.indexOf(p.split(' ')[0]) < lev), m[1] + ' ' + m[2]];
     const rest = txt.slice(m[0].length).trim();
     return el('div', { class: 'gx-ah gx-ah' + lev, 'data-key': keyOf(st.path), 'data-lev': String(lev), 'data-path': st.path.join('|'), 'data-t': m[1] + ' ' + m[2] + (rest ? ' · ' + rest : '') },
       el('span', { class: 'gx-ahk', text: m[1] + ' ' + m[2] }), rest ? el('span', { text: rest }) : null);
+  }
+  // Anhang, der in "Nummer 1", "Nummer 2" … gegliedert ist (GefStoffV): Überschrift, der Titel folgt in der nächsten Zeile
+  function anlNrHead(txt, st) {
+    const m = txt.match(/^Nummer (\d+[a-z]?)$/);
+    if (!m) return null;
+    st.path = [...st.path.filter(p => !/^Nummer /.test(p)), txt];
+    return el('div', { class: 'gx-ah gx-ah0', 'data-key': st.path.length > 1 ? keyOf(st.path) : m[1], 'data-nr': m[1], 'data-lev': st.path.length > 1 ? '4' : '0', 'data-path': st.path.join('|'), 'data-t': txt }, el('span', { class: 'gx-ahk', text: txt }));
   }
   const NRROW = /^\d{3,5}[a-z]?$/;
   function anlTable(t, st, nested) {
@@ -2012,8 +2062,10 @@
         if (n.nodeType === 1 && n.tagName === 'TABLE') { flush(); out.push(...anlTable(n, st)); continue; }
         if (n.nodeType === 1 && /^(DIV|P)$/.test(n.tagName)) {
           flush();
-          const mid = /text-align:\s*center/.test(n.getAttribute('style') || ''), h = !n.querySelector('table, dl') && n.textContent.length < 400 && (mid || /^TS/.test(n.className)) && anlHead(brText(n), st);
+          const mid = /text-align:\s*center/.test(n.getAttribute('style') || ''), h = !n.querySelector('table, dl') && n.textContent.length < 400 && (mid || /^TS/.test(n.className)) && (anlHead(brText(n), st) || (mid && anlNrHead(brText(n), st)));
           if (h) { out.push(h); continue; }
+          const nh = out[out.length - 1]; // Titel zu "Nummer 1"
+          if (mid && nh && nh.dataset.nr && nh.matches('.gx-ah') && nh.children.length < 2 && !n.querySelector('table, dl') && brText(n) && brText(n).length < 200) { nh.append(el('span', { text: brText(n) })); nh.dataset.t += ' · ' + brText(n); continue; }
           const at = out.length;
           flow([...n.childNodes]);
           if (mid) out.slice(at).forEach(x => x.classList.add('gx-tc'));
@@ -2154,6 +2206,8 @@
     // "Anhang VI Teil 1" ohne eigene Überschrift: Absatz, der so beginnt
     const part = T.path && !q('.gx-ah[data-path]').length ? q('.gx-abs').filter(x => new RegExp('^\\s*' + T.path[T.path.length - 1] + '\\b').test(x.textContent)) : [];
     if (part.length === 1 && T.nr) { const l = [...part[0].querySelectorAll('dd[data-nr]')].filter(x => x.dataset.nr === T.nr); if (l.length === 1) return l; }
+    const nh = T.nr && !T.path ? q('.gx-ah[data-nr]').filter(x => x.dataset.nr === T.nr) : [];
+    if (nh.length === 1) return nh;
     if (T.nr) {
       els = q('.gx-ent[data-nr]').filter(x => x.dataset.nr === T.nr);
       if (els.length > 1 && T.path) { const l = els.filter(x => T.path.every(p => (x.dataset.path || '').split('|').includes(p))); if (l.length) els = l; }
@@ -2206,6 +2260,12 @@
     const kv = isKV(d.N.slug, d.N.file) && KV[d.N.slug][0], abbr = d.N.lawAbbr;
     const copy = n => { const c = n.cloneNode(true); c.querySelectorAll('a, .gx-iref').forEach(x => x.replaceWith(...x.childNodes)); c.classList.remove('gx-flash', 'gx-hl'); return c; };
     if (!e0) return null;
+    if (e0.classList.contains('gx-ah') && e0.dataset.nr) { // Überschriften der Unterabschnitte, sonst die ersten Absätze
+      const l = [];
+      for (let x = e0.nextElementSibling; x && !x.matches('.gx-ah, .gx-fund'); x = x.nextElementSibling) l.push(x);
+      const sub = l.filter(x => x.matches('.gx-abs') && x.textContent.length < 250 && anlTitle(x)), show = sub.length > 1 ? sub : l;
+      return { t: d.N.bez + ' Nr. ' + e0.dataset.nr + ' ' + abbr + (e0.children[1] ? ' – ' + e0.children[1].textContent : ''), nodes: sub.length > 1 ? show.slice(0, 10).map(x => el('p', { text: x.textContent.replace(/\s+/g, ' ').trim().replace(/^(\d+(?:\.\d+)+)(?=[^\d\s.])/, '$1 ') })) : show.slice(0, 2).map(copy), more: show.length > (sub.length > 1 ? 10 : 2) };
+    }
     if (e0.classList.contains('gx-ah')) {
       const p = e0.dataset.path, rows = [...art.querySelectorAll('.gx-fe, .gx-ah[data-path]')].filter(x => x !== e0 && (x.dataset.path + '|').startsWith(p + '|'));
       return { t: [p.split('|').join(' '), kv || abbr].join(' ') + (e0.children[1] ? ' – ' + e0.children[1].textContent : ''), nodes: rows.slice(0, 10).map(x => el('p', { text: x.classList.contains('gx-fe') ? x.dataset.nr + ' ' + (x.querySelector('.gx-ft') || x).textContent.replace(/\s+/g, ' ').trim().slice(0, 110) : x.dataset.t })), more: rows.length > 10 };

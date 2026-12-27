@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.7.2 (27.12.2026)
+
+**Fehlerbehebungen**
+- Anhänge, die in „Nummer 1“, „Nummer 2“ usw. gegliedert sind (zB Anhang I GefStoffV): Die Nummern sind jetzt Überschriften, stehen im Inhaltsverzeichnis, und Verweise darauf führen zum richtigen Abschnitt.
+- Beginnt die Absatzzählung in einem Anhang mehrfach neu (zB GefStoffV, ArbStättV), zeigt „Absatz 2“ nur noch auf den Absatz im selben Unterabschnitt. Verweise, die sich nicht eindeutig zuordnen lassen, werden nicht mehr verlinkt.
+
 ## 1.7.1 (27.12.2026)
 - Startseite: Die Features stehen jetzt kompakt mit Symbolen statt mit Beschreibungen.
 
