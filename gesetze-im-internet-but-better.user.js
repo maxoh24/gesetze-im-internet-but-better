@@ -1788,8 +1788,8 @@
   }
 
   function kindOf(label) {
-    if (/^[IVXLC]+\.?$/.test(label)) return '#roman';
-    if (/^\d+\.?$/.test(label)) return '#arab';
+    if (/^[IVXLC]+(?:\s?[a-z])?\.?$/.test(label)) return '#roman'; // auch "IV a." (GG)
+    if (/^\d+(?:\s?[a-z])?\.?$/.test(label)) return '#arab';
     if (/^[A-Z]\.$/.test(label)) return '#alpha';
     const m = label.match(/(Unterabschnitt|Abschnitt|Untertitel|Titel|Unterkapitel|Kapitel|Unterabteilung|Abteilung|Buch|Teil)/);
     return m ? m[1] : label;
@@ -4175,7 +4175,7 @@ div.gx-hl,dd.gx-hl{box-shadow:0 0 0 6px var(--hlt)}
 .gx-ol0{min-height:42px;margin-top:18px;border-bottom:1px solid var(--line);border-radius:6px 6px 0 0}.gx-ov>div>.gx-ol0:first-child{margin-top:0}.gx-ol0 .gx-obtn{font-size:16px}.gx-ol0 .gx-obtn svg{margin-top:3px}.gx-ol0 .gx-oname,.gx-oopen .gx-oname{font-weight:600}
 .gx-ons{padding:4px 0 10px}
 .gx-on{display:grid;grid-template-columns:var(--nw,52px) minmax(0,1fr);gap:10px;padding:5px 10px;border-radius:6px;font-size:13.5px;line-height:1.4;color:var(--ink)!important}.gx-on:hover{background:var(--box)}.gx-on:hover span{color:var(--link)}
-.gx-on b{font-weight:600;color:var(--head);white-space:nowrap}.gx-ogone,.gx-ogone b{color:var(--faint)!important}.gx-ox{display:block;padding:8px 10px}
+.gx-on b{font-weight:600;color:var(--head);white-space:nowrap}.gx-ogone,.gx-ogone b{color:var(--faint)!important}.gx-ox{display:block;padding:8px 10px}.gx-ox+div{margin-top:14px}div+.gx-ox{margin-top:14px}
 /* Problem melden */
 .gx-flagbtn{padding:0;width:36px;justify-content:center}
 .gx-flag{position:absolute;right:8px;top:8px;width:16px;height:16px;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--boxline);border-radius:4px;background:none;color:var(--faint);cursor:pointer}
