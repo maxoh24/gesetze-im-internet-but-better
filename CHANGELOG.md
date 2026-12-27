@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.7.4 (27.12.2026)
+
+**Fehlerbehebungen**
+- Legaldefinitionen: Bloße Aufzählungen in Klammern wie „(Einkünfte, Umsätze, Vermögen)“ in § 64 AO gelten nicht mehr als Definition.
+- Legaldefinitionen: Allgemeine Wörter wie „Verpflichteter“ (§ 154 AO) werden nur noch im Umfeld der Norm markiert, die sie definiert.
+- Legaldefinitionen: Die Vorschau zeigt jetzt auch die Nummern einer Aufzählung.
+- Bei „des zweiten und dritten Abschnitts“ (zB § 69 GmbHG) ist jetzt jeder genannte Abschnitt verlinkt.
+
 ## 1.7.3 (27.12.2026)
 
 **Fehlerbehebungen**

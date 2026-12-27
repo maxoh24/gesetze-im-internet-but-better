@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.7.3
+// @version      1.7.4
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.7.4', neu: [], fix: true },
     { v: '1.7.3', neu: [], fix: true },
     { v: '1.7.2', neu: [], fix: true },
     { v: '1.7.1', neu: [] },
@@ -109,8 +110,8 @@
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
         if (k === 'gx-laws' || k === 'gx-laws2') { localStorage.removeItem(k); continue; }
-        if (/^gx-(defs[1-6]|toc2?):/.test(k)) { localStorage.removeItem(k); continue; }
-        if (!/^gx-(toc3|defs7):/.test(k)) continue;
+        if (/^gx-(defs[1-7]|toc2?):/.test(k)) { localStorage.removeItem(k); continue; }
+        if (!/^gx-(toc3|defs8):/.test(k)) continue;
         const c = JSON.parse(localStorage.getItem(k) || 'null');
         if (!c || now - c.t > 7 * 864e5) localStorage.removeItem(k);
       }
@@ -711,6 +712,7 @@
   const SUNIT = '(?:' + SKIND + '\\s+(?:\\d+[a-z]?|[IVXLC]+)\\b|\\d+\\.\\s+' + SKIND + '\\b|' + ORDRE + '\\s+' + SKIND + '\\b)';
   const SREF = new RegExp('\\b' + SUNIT + '(?:\\s+(?:(?:des|der)\\s+)?' + SUNIT + ')*', 'g');
   const SUNIT1 = new RegExp(SUNIT, 'g');
+  const SPRE = new RegExp('(?<![A-Za-zÄÖÜäöüß])' + ORDRE + '(?:,\\s+' + ORDRE + ')*,?\\s+(?:und|oder|bis|sowie)\\s+(?:(?:des|der|dem|im|den)\\s+)?$');
   const levelsOf = str => [...str.matchAll(SUNIT1)].map(x => {
     const kw = x[0].match(/(Unterabschnitt|Abschnitt|Untertitel|Titel|Unterkapitel|Kapitel|Unterabteilung|Abteilung|Buch|Teil)/)[1];
     return { k: kindOf(kw), rom: /\b[IVXLC]+\b/.test(x[0]), num: numOf(x[0].replace(/(Unterabschnitt|Abschnitt|Untertitel|Titel|Unterkapitel|Kapitel|Unterabteilung|Abteilung|Buch|Teil)\w*/, '').trim() || '') };
@@ -742,16 +744,30 @@
       const book = /^sgb_/.test(ctx.slug) && slug === ctx.slug && levels.find(l => l.k === 'Buch'); // "Drittes Kapitel des Fünften Buches"
       if (book) { slug = sgbSlug('SGB ' + book.num); levels = levels.filter(l => l !== book); }
       if (!slug || !levels.length || levels.some(l => !l.num)) continue;
-      f.append(internalRefs0(text.slice(last, m.index), ctx, text.slice(m.index) + (after || '')));
-      const label = m[0]; // m wird von der Schleife überschrieben, bevor das Inhaltsverzeichnis da ist
-      const sp = el('span', { class: 'gx-sref-wait', text: label });
-      f.append(sp);
-      resolveSref(slug, levels, slug === ctx.slug ? ctx.file : null).then(r => {
-        if (!r) return;
-        const a = el('a', { href: r.url, class: 'gx-ref gx-sref', text: label });
-        a._sref = { t: r.t, abs: r.items };
-        sp.replaceWith(a);
-      }).catch(() => {});
+      const link = (label, lv) => {
+        const sp = el('span', { class: 'gx-sref-wait', text: label });
+        f.append(sp);
+        resolveSref(slug, lv, slug === ctx.slug ? ctx.file : null).then(r => {
+          if (!r) return;
+          const a = el('a', { href: r.url, class: 'gx-ref gx-sref', text: label });
+          a._sref = { t: r.t, abs: r.items };
+          sp.replaceWith(a);
+        }).catch(() => {});
+      };
+      // "des zweiten und dritten Abschnitts": auch die vorangestellten Zahlwörter meinen einen Abschnitt
+      const pre = new RegExp('^' + ORDRE + '\\s').test(m[0]) && text.slice(last, m.index).match(SPRE);
+      const s0 = pre ? m.index - pre[0].length : m.index;
+      f.append(internalRefs0(text.slice(last, s0), ctx, text.slice(s0) + (after || '')));
+      if (pre) {
+        let at = 0;
+        for (const o of pre[0].matchAll(new RegExp('(?<![A-Za-zÄÖÜäöüß])' + ORDRE + '(?=[\\s,])', 'g'))) {
+          f.append(pre[0].slice(at, o.index));
+          link(o[0], levels.map((l, i) => i ? l : Object.assign({}, l, { num: ordNum(o[0]) })));
+          at = o.index + o[0].length;
+        }
+        f.append(pre[0].slice(at));
+      }
+      link(m[0], levels);
       last = m.index + m[0].length;
     }
     f.append(internalRefs0(text.slice(last), ctx, after));
@@ -1497,7 +1513,8 @@
   const DEF_BASIC_MIN = 60;
   // Klammerausdrücke, die keine (sinnvoll markierbaren) Definitionen sind
   const DEF_X = {
-    '*': ['Gebühren und Auslagen', 'Ersten', 'Schlägen', 'Merkmale und Klasse', 'Bundesamt', 'Behörden', 'Bezeichnung'],
+    '*': ['Gebühren und Auslagen', 'Ersten', 'Schlägen', 'Merkmale und Klasse', 'Bundesamt', 'Behörden', 'Bezeichnung', 'Monat', 'Jahr'],
+    ao_1977: ['Eigentümer', 'Besitzer', 'Antragsteller'],
     bgb: ['Vergleich', 'Betrieb', 'Bestätigung', 'Auflage', 'Tag', 'Monat und Jahr', 'Arbeitnehmers', 'Mehrwert', 'Ausstattung'],
     stgb: ['Täter', 'Teilnehmer', 'Anstifter', 'Gehilfe', 'Mord'],
     zpo: ['Urteile', 'Beschlüsse und Verfügungen', 'Post', 'Beruf', 'Vermögen', 'Familienverhältnisse', 'Einkommen und Lasten', 'Kammern', 'Widerspruch', 'Bezeichnung der Partei'],
@@ -1508,6 +1525,8 @@
     hgb: ['Unternehmer'],
     stvg: ['Wirtschaftszweig']
   };
+  // "Verpflichteter", "Behandelnder", "Antragsteller": Allerweltswörter, die nur im Umfeld ihrer Norm die Definition meinen
+  const DEF_LOCAL = /^(?:Antragsteller|Antragsgegner|\S*(?:[iau]gter|teter|elnder|ernder|(?<!Abs)ender))$/;
   const defMem = new Map();
   // Gesamtausgabe eines Gesetzes (eine Seite mit allen Normen); für Definitionen und Volltextsuche, je Sitzung einmal
   const gaMem = new Map();
@@ -1532,7 +1551,7 @@
     return defMem.get(slug);
   }
   async function loadDefsRaw(slug) {
-    const key = 'gx-defs7:' + slug;
+    const key = 'gx-defs8:' + slug;
     try {
       const c = JSON.parse(localStorage.getItem(key) || 'null');
       if (c && Date.now() - c.t < 7 * 864e5) return c.d;
@@ -1562,13 +1581,14 @@
   }
   function gaNorms(root) {
     const out = [];
-    let art = null;
+    let art = null, unit = 0; // unit: Gliederungseinheit, in der die Norm steht
     const norms = [...root.querySelectorAll('.jnnorm')];
     const lone = new Map(loneArts(norms).map(x => [x.n, x]));
     for (const n of norms) {
       const be = n.querySelector('.jnenbez');
-      if (lone.has(n)) { const { bez } = lone.get(n); art = null; out.push({ n, bez, file: normFile(bez) }); continue; }
+      if (lone.has(n)) { const { bez } = lone.get(n); art = null; out.push({ n, bez, file: normFile(bez), unit }); continue; }
       if (!be) {
+        unit++;
         const h = n.querySelector('h2 span, h3 span');
         const m = (h ? h.textContent.replace(/\s+/g, ' ').trim() : '').match(/^Art\.?\s*(\S+)$/);
         if (m) art = m[1]; // Unterüberschriften innerhalb eines Artikels lassen ihn bestehen
@@ -1578,7 +1598,7 @@
       let file = normFile(bez);
       if (/^Art/.test(bez)) art = null;
       else if (art && /^§\s*\S+$/.test(bez)) { file = 'art_' + art + '__' + bez.replace(/^§\s*/, '') + '.html'; bez = 'Art ' + art + ' ' + bez; }
-      if (file) out.push({ n, bez, file });
+      if (file) out.push({ n, bez, file, unit });
     }
     return out;
   }
@@ -1615,14 +1635,18 @@
   }
   function extractDefs(doc, slug) {
     const out = [], seen = new Set(), texts = [];
-    for (const { n, bez, file } of gaNorms(doc)) {
+    const all = gaNorms(doc);
+    for (const { n, bez, file, unit } of all) {
       if (isAnl(file)) continue;
       texts.push(n.textContent.replace(/\s+/g, ' '));
       for (const ja of n.querySelectorAll('.jurAbsatz')) {
         const absM = ja.textContent.trim().match(/^\((\d+[a-z]?)\)/);
         for (const b of [ja, ...ja.querySelectorAll('dd')]) {
           const c = b.cloneNode(true);
-          c.querySelectorAll('dl').forEach(x => x.remove());
+          // Aufzählung durch eine Marke ersetzen; im Wortlaut der Definition steht sie wieder an ihrer Stelle
+          const lists = [];
+          [...c.querySelectorAll('dl')].filter(x => !x.parentElement.closest('dl')).forEach(x => { lists.push(flatText(x)); x.replaceWith(' \uE002 '); });
+          const mark = new RegExp('\\s*\uE002\\s*', 'g');
           // amtliche Satzziffern sind sichere Satzgrenzen: Marke → Leerzeichen, Stelle merken
           const cuts = [];
           const t = sentGaps(recText(c, true).replace(/\s+/g, ' ').trim()).split(/\s*\uE000\d+\uE001/).reduce((a, x) => { const l = a + (a ? ' ' : ''); if (a) cuts.push(l.length); return l + x.trim(); }, '');
@@ -1630,6 +1654,12 @@
           const bounds = [];
           if (cuts.length) [0, ...cuts].forEach((a, i, all) => bounds.push([a, i + 1 < all.length ? all[i + 1] - 1 : t.length]));
           else for (let at = 0, ss = splitSentences(t), i = 0; i < ss.length; i++) { const a = t.indexOf(ss[i], at); at = a + ss[i].length; bounds.push([a, at]); }
+          // "…, hat 1. … 2. … Für Verfügungsberechtigte …": nach der Aufzählung beginnt ein neuer Satz
+          for (const m of t.matchAll(/\uE002 (?=[A-ZÄÖÜ§])/g)) {
+            const i = bounds.findIndex(b => b[0] <= m.index && m.index + 2 < b[1]);
+            if (i >= 0) bounds.splice(i, 1, [bounds[i][0], m.index + 1], [m.index + 2, bounds[i][1]]);
+          }
+          let no = 0; // Aufzählungen vor dem Satz zählen mit
           for (const mm of t.matchAll(/\(([^()]{2,80})\)/g)) {
             if (!t.slice(0, mm.index).replace(/^\(\d+[a-z]?\)\s*/, '').trim()) continue; // Zwischenüberschrift einer Nummer
             const inner = mm[1].trim();
@@ -1637,11 +1667,14 @@
             // Kurztitel einer zitierten Vorschrift, keine Definition: "Verordnung (EU) … (Beweisaufnahme) (ABl. L 405 …"
             if (/^\s*\((?:ABl|BGBl)/.test(t.slice(mm.index + mm[0].length)) && !/kodex$/i.test(inner)) continue;
             const parts = inner.split(/,\s*|\s+oder\s+/);
+            // "Besteuerungsgrundlagen (Einkünfte, Umsätze, Vermögen)" zählt auf und definiert nichts
+            if (/,/.test(inner) && inner.split(/,\s*|\s+(?:oder|und|sowie)\s+/).length > 2) continue;
             if (parts.some(p => /-$/.test(p.trim()))) continue; // "Finanz-, Investitions- und Personalplanung"
             const [b0, s1] = bounds.find(b => mm.index < b[1]) || [0, t.length];
             const ps = t.lastIndexOf('; ', mm.index);
             const s0 = Math.max(b0, ps < 0 ? 0 : ps + 2);
-            let sent = t.slice(s0, s1).replace(/^\(\d+[a-z]?\)\s*/, '');
+            no = (t.slice(0, s0).match(/\uE002/g) || []).length;
+            let sent = t.slice(s0, s1).replace(/^\(\d+[a-z]?\)\s*/, '').replace(mark, () => ' ' + (lists[no++] || '') + ' ').replace(/\s+([,;.])/g, '$1').trim();
             if (sent.length > 420) { // langer Satz: der Ausschnitt muss den Begriff enthalten
               const at = Math.max(0, sent.indexOf(mm[0])), end = at + mm[0].length;
               const a = end <= 420 ? 0 : sent.indexOf(' ', end - 380) + 1;
@@ -1652,7 +1685,7 @@
               const x = p.trim();
               if (seen.has(x) || !defOk(x, slug)) continue;
               seen.add(x);
-              out.push({ term: x, file, bez, abs: absM ? absM[1] : '', sent, n: 0 });
+              out.push({ term: x, file, bez, abs: absM ? absM[1] : '', sent, n: 0, ...(DEF_LOCAL.test(x) ? { lok: all.filter(y => y.unit === unit).map(y => y.file) } : {}) });
             }
           }
         }
@@ -1768,7 +1801,7 @@
         const titles = [...n.data.matchAll(TITLE_RE)].map(m => [m.index, m.index + m[0].length]);
         M.each(n.data, (i, x, d) => {
           if (titles.some(([a, b]) => i >= a && i < b)) return;
-          if (used.has(d) || d.file === art.dataset.file) return;
+          if (used.has(d) || d.file === art.dataset.file || (d.lok && !d.lok.includes(art.dataset.file))) return;
           used.add(d);
           hits.push([i, x, d]);
         });
