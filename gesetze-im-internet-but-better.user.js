@@ -2760,7 +2760,7 @@
         let r;
         if (x.matches('.gx-ah')) { const lv = 1 + Math.min(2, [...new Set(tops)].filter(t => t < +x.dataset.lev).length); r = el('a', { class: 'gx-g gx-sub gx-l' + (tops.length ? lv : 1), href, text: x.dataset.t, title: x.dataset.t, onclick: go }); }
         else {
-          const c = x.matches('tr') ? x.cells[1] : x.querySelector('.gx-ft'), t = c ? brText(c) : '', z = x.dataset.z;
+          const c = x.matches('tr') ? [...x.cells].slice(1).find(k => k.textContent.trim()) : x.querySelector('.gx-ft'), t = c ? brText(c) : '', z = x.dataset.z;
           const name = z ? t.replace(/^.*Zeichen\s+[\d.]+\s*/, '') : t;
           if (z || x.matches('.gx-fe') || !/^\d+$/.test(x.dataset.nr) || !x.querySelector('b')) r = el('a', { class: 'gx-n gx-sub', href, title: (z ? 'Zeichen ' + z : x.dataset.nr) + ' ' + name, onclick: go }, el('span', { class: 'gx-no', text: z ? 'Z ' + z.split(' ')[0] : x.dataset.nr }), name.slice(0, 90));
           else r = el('a', { class: 'gx-g gx-sub gx-l2', href, text: x.dataset.nr + ' · ' + t, onclick: go });
