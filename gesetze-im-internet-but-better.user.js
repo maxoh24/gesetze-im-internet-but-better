@@ -1875,9 +1875,9 @@
   const NRROW = /^\d{3,5}[a-z]?$/;
   function anlTable(t, st, nested) {
     const g = anlGrid(t), rows = [...t.rows], cols = Math.max(0, ...g.map(r => r.length));
-    const headRows = t.tHead ? t.tHead.rows.length : 0;
-    const headTxt = rows.slice(0, headRows).map(r => brText(r)).join(' ');
     const first = r => g[r] && g[r][0] ? g[r][0].td.textContent.replace(/\s+/g, ' ').trim() : '';
+    const headRows = t.tHead ? t.tHead.rows.length : /^(?:Nr|lfd)\b/i.test(first(0)) ? 1 : 0;
+    const headTxt = rows.slice(0, headRows).map(r => brText(r)).join(' ');
     const nums = rows.filter((r, i) => i >= headRows && NRROW.test(first(i))).length;
     const cap = t.caption && brText(t.caption);
     if (!nested && st.kv && /^Gliederung/.test(brText(rows[0] || t))) return [el('details', { class: 'gx-note gx-gl' }, el('summary', { text: 'Gliederung' }), ...anlTable(t, Object.assign({}, st, { kv: false, path: [] })))];
@@ -1922,11 +1922,11 @@
   }
   // Kosten- und Vergütungsverzeichnis: je Nummer ein Eintrag mit Tatbestand, Gebühr und Anmerkung
   function anlFees(t, st, g, rows, cols, headRows, cap) {
-    const out = [], k = cols - 2;
+    const tw = g[0][1] ? Math.min(cols - 2, g[0][1].td.colSpan) : 1, f0 = 1 + tw, out = [], k = cols - f0; // Tatbestand kann mehrere Spalten haben
     if (cap) out.push(anlHead(cap, st) || el('div', { class: 'gx-ahx', text: cap }));
     const label = c => [...new Set(g.slice(0, headRows).map(r => r[c] && r[c].td).filter(Boolean))].map(brText).join(' ');
     const setCols = e => { if (k > 1) e.style.setProperty('--fees', String(k)); return e; };
-    out.push(setCols(el('div', { class: 'gx-fh' }, el('span', { text: label(0) }), el('span', { text: label(1) }), ...Array.from({ length: k }, (x, i) => el('span', { class: 'gx-fg', text: label(i + 2) })))));
+    out.push(setCols(el('div', { class: 'gx-fh' }, el('span', { text: label(0) }), el('span', { text: label(1) }), ...Array.from({ length: k }, (x, i) => el('span', { class: 'gx-fg', text: label(i + f0) })))));
     let cur = null;
     rows.forEach((tr, r) => {
       if (r < headRows || !tr.cells.length) return;
@@ -1952,15 +1952,18 @@
           out.push(cur);
         }
       }
-      const x = g[r][1];
-      const text = x && x.r === r && x.c === 1 ? anlBlocks(clean(x.td)) : [];
+      const parts = [];
+      for (let c = 1; c < f0; c++) { const x = g[r][c]; if (x && x.r === r && x.c === c) parts.push(x.td); }
+      // "1." und Text in getrennten Spalten: als Aufzählung setzen
+      const dots = parts.length === 2 && /^(?:\d+|[a-z])[.)]$/.test(brText(parts[0]));
+      const text = dots ? anlBlocks([el('dl', {}, el('dt', { text: brText(parts[0]) }), el('dd', { 'data-nr': brText(parts[0]).replace(/[.)]$/, '') }, ...clean(parts[1])))]) : parts.flatMap(td => anlBlocks(clean(td)));
       const fees = [];
-      for (let c = 2; c < cols; c++) {
+      for (let c = f0; c < cols; c++) {
         const f = g[r][c];
         if (!f || f.r !== r || f.c !== c) continue;
         const kids = clean(f.td);
         while (kids.length && (kids[0].tagName === 'BR' || (kids[0].nodeType === 3 && !kids[0].data.trim()))) kids.shift();
-        if (kids.some(n => n.textContent.trim())) { const d = el('div', { class: 'gx-fg' }, ...kids); d.style.gridColumn = (c + 1) + ' / span ' + f.td.colSpan; fees.push(d); }
+        if (kids.some(n => n.textContent.trim())) { const d = el('div', { class: 'gx-fg' }, ...kids); d.style.gridColumn = (c - f0 + 3) + ' / span ' + f.td.colSpan; fees.push(d); }
       }
       if (!text.length && !fees.length) return;
       const line = el('div', { class: 'gx-ft' + (fees.length || cur.children.length === 1 ? '' : ' gx-an') }, ...text);
@@ -2337,6 +2340,8 @@
     const slug = url.split('/').filter(Boolean).slice(-2)[0];
     let lawName = h1.childNodes[0] ? h1.childNodes[0].textContent.trim() : slug.toUpperCase();
     let lawAbbr = (lawName.match(/\(([^)]+)\)\s*$/) || [])[1];
+    const la = lawAbbr && lawAbbr.match(/^(.+?)\s+[-–—]\s+((?:\d+\.\s)?[A-ZÄÖÜ][A-Za-zÄÖÜäöü-]*[A-ZÄÖÜ][A-Za-z]*)$/); // "(Rechtsanwaltsvergütungsgesetz - RVG)"
+    if (la) { lawAbbr = la[2]; lawName = la[1] + ' (' + la[2] + ')'; }
     if (!lawAbbr) { lawAbbr = REV[slug] || slug.toUpperCase(); lawName += ' (' + lawAbbr + ')'; }
     const pick = sel => { const a = doc.querySelector(sel); return a ? new URL(a.getAttribute('href'), location.origin + url).pathname : null; };
     const file = url.split('/').pop(), anl = isAnl(file) && body, te = h1.querySelector('.jnentitel');
