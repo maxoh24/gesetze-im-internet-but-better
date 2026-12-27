@@ -2747,7 +2747,7 @@
       if (!art || !isAnl(art.dataset.file)) return;
       const base = '/' + N.slug + '/' + art.dataset.file, own = [...v.toc.querySelectorAll('.gx-n')].find(x => x.getAttribute('href') === base);
       if (!own) return;
-      const marks = [...art.querySelectorAll('.gx-ah[data-key], .gx-fe, tr.gx-ent')].filter(x => x.matches('.gx-ah') || (x.dataset.nr.match(/\./g) || []).length < 2);
+      const marks = [...art.querySelectorAll('.gx-ah[data-key], .gx-fe, tr.gx-ent')].filter(x => x.matches('.gx-ah') || (x.closest('.gx-signs') ? x.dataset.z : (x.dataset.nr.match(/\./g) || []).length < 2));
       if (marks.length < 3) return;
       const tops = marks.filter(x => x.matches('.gx-ah')).map(x => +x.dataset.lev), min = Math.min(...tops);
       const rows = marks.map(x => {
@@ -4009,6 +4009,8 @@ tr.gx-flash{box-shadow:none}
 .gx-pop .gx-abs{margin:0}.gx-pop .gx-complex dl{gap:4px 8px;margin:4px 0}.gx-pop>.gx-abs{margin-bottom:8px}
 .gx-chain{display:grid;gap:7px;margin-bottom:10px}.gx-chain>div{display:grid;grid-template-columns:52px 1fr;gap:8px}.gx-chain b{color:var(--head)}.gx-chain .gx-sub{border-top:1px solid var(--boxline);padding-top:7px}
 .gx-pz{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;margin-bottom:10px}.gx-pz .gx-img{max-width:110px;max-height:110px}
+.gx-sign br{display:none}
+.gx-complex table:not(.gx-tab),.gx-complex table:not(.gx-tab) td,.gx-complex table:not(.gx-tab) th{border-color:var(--boxline)!important}
 .gx-note{margin-top:16px;font-size:11px;color:var(--faint);line-height:1.5}
 .gx-note summary{cursor:pointer;width:max-content}
 .gx-note dd{margin:8px 0 0}
