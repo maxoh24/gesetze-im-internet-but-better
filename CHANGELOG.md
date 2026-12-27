@@ -1,6 +1,6 @@
 # Änderungen
 
-## 1.6.0 (in Arbeit)
+## 1.6.0 (27.12.2026)
 - **Anlagen und Anhänge** erscheinen in der neuen Ansicht, zB Kostenverzeichnis (GKG), Vergütungsverzeichnis (RVG), Verkehrszeichen (StVO), Anhang 1 der 4. BImSchV und das Muster für die Widerrufsbelehrung (EGBGB). Sie stehen im Inhaltsverzeichnis; lange Anlagen mit ihrer eigenen Gliederung.
 - **Verweise auf Anlagen** sind verlinkt und haben eine Vorschau, zB „Absatz 2 der Anmerkung zu Nummer 2300 des Vergütungsverzeichnisses“, „Nummer 7.8 der Anlage 1 zum UVPG“ oder „Zeichen 325.1“ (mit Bild).
 - **4. BImSchV und UVPG:** Die Vorschau setzt die Beschreibung einer Anlage aus den übergeordneten Nummern zusammen.
