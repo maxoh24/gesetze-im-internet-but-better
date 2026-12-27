@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.7.0
+// @version      1.7.1
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.7.1', neu: [] },
     { v: '1.7.0', neu: [
       'Neue Übersichtsseite: das Inhaltsverzeichnis eines Gesetzes zum Auf- und Zuklappen. Ein Klick auf den Namen eines Gesetzes führt dorthin.',
       'Problem melden: über das Fähnchen neben jeder Norm. Für Wünsche, Ideen und allgemeine Probleme gibt es oben den Knopf „Feedback“.'
@@ -3516,14 +3517,13 @@
     ['Strafrecht', { StGB: 'stgb', StPO: 'stpo', JGG: 'jgg', OWiG: 'owig_1968', BtMG: 'btmg_1981', KCanG: 'kcang', BZRG: 'bzrg' }],
     ['Öffentliches Recht', { GG: 'gg', BVerfGG: 'bverfgg', VwGO: 'vwgo', VwVfG: 'vwvfg', VwVG: 'vwvg', VwZG: 'vwzg_2005', BauGB: 'bbaug', BauNVO: 'baunvo', BImSchG: 'bimschg', GewO: 'gewo' }]
   ];
-  // „|“: Trennstellen für den Blocksatz (nicht jeder Browser trennt Deutsch von selbst)
   const FEATURES = [
-    ['Bessere Verweise', 'Ver|lin|kun|gen und far|bi|ge Her|vor|he|bun|gen, op|tio|nal auch Le|gal|de|fi|ni|tio|nen.'],
-    ['Vorschau', 'Beim Ho|vern über einen Ver|weis wird eine – ggf. ab|satz|ge|naue – Vor|schau an|ge|zeigt.'],
-    ['Drei Ansichten', 'Wahl|wei|se eine ein|zel|ne Norm, der über|ge|ord|ne|te Ab|schnitt oder das ganze Ge|setz.'],
-    ['Parallelansicht', 'Es können auch zwei Ge|set|ze ne|ben|ein|an|der an|ge|zeigt wer|den.'],
-    ['Nachtmodus', 'Der Wech|sel zwi|schen hell und dun|kel ist ma|nu|ell oder au|to|ma|tisch mög|lich.'],
-    ['Weitere Funktionen', 'Such|funk|tion, Tas|ta|tur|steue|rung, Wech|sel zum alten De|sign und vieles mehr.']
+    ['link', 'Verlinkte Verweise'],
+    ['layers', 'Drei Ansichten'],
+    ['columns', 'Parallelansicht'],
+    ['eye', 'Vorschau'],
+    ['moon', 'Nachtmodus'],
+    ['plus', '… und viele weitere QoL-Features']
   ];
 
   // Listen als [[Adresse, Kürzel], …]
@@ -3637,7 +3637,7 @@
         el('section', { class: 'gx-hrows' }, el('h2', { text: 'Wichtige Gesetze für Studium und Referendariat' }),
           ...AREAS.map(([name, m]) => row(name, el('div', { class: 'gx-laws' }, ...Object.keys(m).map(k => lawLink(m[k], k)))))),
         el('section', { class: 'gx-hrows' }, el('h2', { text: 'Features' }),
-          el('div', { class: 'gx-hfeat' }, ...FEATURES.map(([t, x]) => el('div', {}, el('h3', { text: t }), el('p', { text: x.replace(/\|/g, '\u00ad') }))))),
+          el('ul', { class: 'gx-hfeat' }, ...FEATURES.map(([ic, t]) => el('li', {}, icon(ic), el('span', { text: t }))))),
         el('footer', { class: 'gx-hfoot' },
           el('div', {}, el('span', { text: 'Seiten im alten Design:' }), foot('aktuell.html', 'Alle Gesetze A–Z'), foot('aktuDienst.html', 'Aktualitätendienst'), foot('hinweise.html', 'Hinweise'), foot('impressum.html', 'Impressum'), foot('datenschutz.html', 'Datenschutz')),
           el('div', {}, el('span', { text: 'Version ' + VERSION }), ext(CHANGELOG_URL, 'Änderungen'), ext(repo, 'GitHub'))))));
@@ -3981,6 +3981,10 @@
       clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
       columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
       x: '<path d="M6 6l12 12M18 6L6 18"/>',
+      link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
+      layers: '<path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5"/><path d="M3.5 16.5L12 21l8.5-4.5"/>',
+      eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
       moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
       gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
       sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
@@ -4141,9 +4145,8 @@ a.gx-g:hover{text-decoration:underline}
 .gx-favpick{position:relative}.gx-favpick input{height:32px;width:180px;padding:0 10px;border:1px solid var(--ul);border-radius:6px;background:var(--field);color:var(--head);font:13px Inter,system-ui,sans-serif;outline:none}
 .gx-favpick .gx-sres{width:420px}
 .gx-hempty{font-size:13px;color:var(--faint)}
-.gx-hfeat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;padding-top:18px;border-top:1px solid var(--line)}
-.gx-hfeat h3{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--head)}
-.gx-hfeat p{margin:0;font-size:13px;line-height:1.5;color:var(--mute);text-align:justify;hyphens:auto}
+.gx-hfeat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 32px;margin:0;padding:18px 0 0;list-style:none;border-top:1px solid var(--line)}
+.gx-hfeat li{display:flex;align-items:center;gap:10px;margin:0;font-size:13px;font-weight:500;color:var(--head)}.gx-hfeat svg{color:var(--mute);stroke-width:1.8}
 .gx-hfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:40px;font-size:12px;color:var(--faint)}
 .gx-hfoot div{display:flex;flex-wrap:wrap;gap:6px 16px}.gx-hfoot a{color:var(--mute)}.gx-hfoot a:hover{text-decoration:underline}
 @media (max-width:800px){.gx-hfeat{grid-template-columns:repeat(2,minmax(0,1fr))}.gx-hrow{grid-template-columns:1fr;gap:8px}}

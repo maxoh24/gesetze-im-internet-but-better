@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.7.1 (27.12.2026)
+- Startseite: Die Features stehen jetzt kompakt mit Symbolen statt mit Beschreibungen.
+
 ## 1.7.0 (27.12.2026)
 - **Übersichtsseite für jedes Gesetz** (zB gesetze-im-internet.de/bgb/): das Inhaltsverzeichnis zum Auf- und Zuklappen, mit Suche und den Downloads als PDF, XML und EPUB. Aufgeklappte Abschnitte bleiben beim Zurückkehren offen, und die Suche des Browsers (Strg+F) klappt sie von selbst auf.
 - Ein Klick auf ein Gesetz (Startseite, Favoriten, Verlauf, Suche) öffnet jetzt diese Übersicht statt der ersten Norm. In der Parallelansicht öffnet sich weiterhin die erste Norm.
