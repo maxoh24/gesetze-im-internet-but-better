@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.7.3 (27.12.2026)
+
+**Fehlerbehebungen**
+- Links auf PDF-Dokumente in Anlagen fehlten (zB Anlage 1 GmbHG, Anlage 8 FeV).
+
 ## 1.7.2 (27.12.2026)
 
 **Fehlerbehebungen**

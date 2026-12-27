@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gesetze im Internet (but better)
 // @namespace    max.gii
-// @version      1.7.2
+// @version      1.7.3
 // @description  Lesbare Normansicht für gesetze-im-internet.de: Satznummern, verlinkte Verweise mit Vorschau, Abschnitts- und Parallelansicht, Volltextsuche, Legaldefinitionen, Nachtmodus.
 // @author       u/Maxoh24
 // @license      MIT
@@ -24,6 +24,7 @@
   // neu: Funktionen, die der Hinweis einzeln nennt; fix: true, wenn (auch) Fehler behoben wurden.
   // Beides leer: Kleinigkeiten, für die kein Hinweis erscheint (wer eine Version übersprungen hat, sieht deren Neuerungen trotzdem).
   const RELEASES = [
+    { v: '1.7.3', neu: [], fix: true },
     { v: '1.7.2', neu: [], fix: true },
     { v: '1.7.1', neu: [] },
     { v: '1.7.0', neu: [
@@ -1873,6 +1874,13 @@
     if (tag === 'SUP' && n.querySelector('a.FnR')) return [];
     if (tag === 'TABLE') return anlTable(n, st, true);
     const kids = [...n.childNodes].flatMap(k => anlClean(k, st));
+    // Dokumente wie das Musterprotokoll (GmbHG) oder Führerscheinmuster (FeV) liegen nur als PDF vor
+    const href = tag === 'A' && n.getAttribute('href');
+    if (href && href[0] !== '#' && n.textContent.trim()) {
+      let u = null;
+      try { u = new URL(href, location.origin + '/' + st.slug + '/'); } catch (e) { /* kein Link */ }
+      if (u && /^https?:$/.test(u.protocol)) return [el('a', { class: 'gx-ext', href: u.href, target: '_blank', rel: 'noopener', title: /\.pdf$/i.test(u.pathname) ? 'PDF in neuem Tab öffnen' : 'In neuem Tab öffnen' }, ...kids)];
+    }
     const s = n.getAttribute('style') || '';
     if (tag === 'SPAN' || tag === 'A' || tag === 'NOTINDEXED' || tag === 'FONT') {
       const w = /font-weight:\s*bold/.test(s) || n.classList.contains('SP') ? 'b' : /font-style:\s*italic/.test(s) ? 'i' : null;
@@ -2080,7 +2088,7 @@
     const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
     for (const n of nodes) {
-      if (!/\d|[IVX]\b|Buchst|Satz/.test(n.data) || n.parentElement.closest('.gx-gl, .gx-num, .gx-nol, .gx-ahk, .gx-ah, dt, summary, .gx-fh')) continue;
+      if (!/\d|[IVX]\b|Buchst|Satz/.test(n.data) || n.parentElement.closest('a, .gx-gl, .gx-num, .gx-nol, .gx-ahk, .gx-ah, dt, summary, .gx-fh')) continue;
       const ab = n.parentElement.closest('.gx-abs'), hl = headLaw(n, box);
       n.replaceWith(linkify(nbsp(n.data), Object.assign({}, ctx, { anl: true, abs: ab ? ab.dataset.abs || '' : '' }, hl ? { dflt: hl } : null)));
     }
@@ -2258,7 +2266,7 @@
     const art = from && from.closest('.gx-art') && T.file === from.closest('.gx-art').dataset.file && T.slug === d.N.slug ? from.closest('.gx-art') : artOf(d);
     const els = anlTargets(T, art, from), e0 = els[0], ent = e0 && e0.closest('.gx-ent');
     const kv = isKV(d.N.slug, d.N.file) && KV[d.N.slug][0], abbr = d.N.lawAbbr;
-    const copy = n => { const c = n.cloneNode(true); c.querySelectorAll('a, .gx-iref').forEach(x => x.replaceWith(...x.childNodes)); c.classList.remove('gx-flash', 'gx-hl'); return c; };
+    const copy = n => { const c = n.cloneNode(true); c.querySelectorAll('a:not(.gx-ext), .gx-iref').forEach(x => x.replaceWith(...x.childNodes)); c.classList.remove('gx-flash', 'gx-hl'); return c; };
     if (!e0) return null;
     if (e0.classList.contains('gx-ah') && e0.dataset.nr) { // Überschriften der Unterabschnitte, sonst die ersten Absätze
       const l = [];
@@ -2355,7 +2363,7 @@
     const T = a._aref, base = '/' + T.slug + '/' + T.file;
     const data = await normData(base);
     if (!data || !a.matches(':hover')) return;
-    const p = anlPreview(T, data, a) || { t: data.t, nodes: [...artOf(data).children].filter(x => !x.matches('details, .gx-fund, .gx-fh')).slice(0, 3).map(x => el('p', { text: flatText(x).slice(0, 260) + (flatText(x).length > 260 ? ' …' : '') })), more: artOf(data).children.length > 3 };
+    const p = anlPreview(T, data, a) || { t: data.t, nodes: [...artOf(data).children].filter(x => !x.matches('details, .gx-fund, .gx-fh')).slice(0, 3).map(x => { const t = flatText(x), l = t.length <= 260 && x.querySelector('.gx-ext'); return l && flatText(l) === t ? el('p', {}, l.cloneNode(true)) : el('p', { text: t.slice(0, 260) + (t.length > 260 ? ' …' : '') }); }), more: artOf(data).children.length > 3 };
     const url = base + hashOf(T), inRight = !!(viewB && viewB.root.contains(a));
     const here = () => { closePop(); if (a.matches('.gx-iref')) { a.click(); return; } const v = inRight ? viewB : viewA; if (v) v.jump = v.jumpFrom(a); if (inRight) viewB.load(url); else navMain(url); };
     showPop(a, p.t, p.nodes, p.more, here, () => { closePop(); if (inRight) navMain(url); else openSplit(url); }, inRight, true);
@@ -4080,6 +4088,7 @@
 html,body.gx{margin:0;height:100%;background:var(--page);color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
 body.gx{overflow:hidden}
 .gx a{color:var(--link);text-decoration:none}
+.gx-ext{color:var(--link);text-decoration:underline!important;text-decoration-color:var(--ul)!important;text-decoration-thickness:1px;text-underline-offset:3px}
 .gx-ref{white-space:nowrap;text-decoration:underline!important;text-decoration-color:var(--ul)!important;text-decoration-thickness:1px;text-underline-offset:3px}
 .gx-ref.gx-long{white-space:normal}
 .gx-ref:hover{text-decoration-color:var(--link)!important;text-decoration-thickness:2px}
