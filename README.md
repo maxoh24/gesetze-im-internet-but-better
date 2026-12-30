@@ -5,6 +5,8 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 
 **Es handelt sich weiterhin um die Website gesetze-im-internet.de! Das Skript ändert nur, wie sie im Browser dargestellt wird!**
 
+**➜ [Für Chrome installieren (Chrome Web Store)](https://chromewebstore.google.com/detail/gesetze-im-internet-but-b/flcfppgkhbnmllcliipjeflehojacccd)** · [andere Browser](#installation)
+
 > **Neu in 1.7:** Eine Übersichtsseite für jedes Gesetz, ein Fähnchen an jeder Norm zum Melden von Fehlern und ein Feedback-Knopf. Alle Änderungen: [CHANGELOG](CHANGELOG.md)
 
 ## Features
@@ -48,22 +50,27 @@ von [u/Maxoh24](https://www.reddit.com/user/Maxoh24)
 #### Einstellungen
 Über das Zahnrad oben rechts können diverse Einstellungen vorgenommen werden. Über den Schalter **„Neues Design“** kann jederzeit zwischen der originalen Darstellung von gesetze-im-internet.de und der Darstellung mittels Skript umgeschaltet werden.
 
-## Installation in drei Schritten
+## Installation
 
-Getestet mit Chrome und Tampermonkey.
+#### Chrome
+[Im Chrome Web Store öffnen](https://chromewebstore.google.com/detail/gesetze-im-internet-but-b/flcfppgkhbnmllcliipjeflehojacccd) und auf „Hinzufügen“ klicken. Fertig! Updates kommen automatisch. Das geht auch in anderen Browsern, die Erweiterungen aus dem Chrome Web Store unterstützen, zB Edge, Brave und Opera.
 
+Wer bisher das Skript in Tampermonkey benutzt hat, kann es danach dort löschen.
+
+#### Firefox, Safari und alle, die lieber Tampermonkey nutzen
 **1. Tampermonkey installieren.** Das ist eine Erweiterung, die Skripte auf Webseiten ausführen kann.
 
 | Browser | Erweiterung |
 |---|---|
-| Chrome | [Chrome Web Store](https://chromewebstore.google.com/detail/dhdgffkkebhmkfjojejmpbldmpobfkfo?utm_source=item-share-cb) oder unter [tampermonkey.net](https://www.tampermonkey.net) |
 | Firefox | [Tampermonkey](https://www.tampermonkey.net) |
 | Safari (Mac) | [Userscripts](https://github.com/quoid/userscripts) oder Tampermonkey (kostenpflichtig) |
+| Chrome | [Tampermonkey im Chrome Web Store](https://chromewebstore.google.com/detail/dhdgffkkebhmkfjojejmpbldmpobfkfo) oder unter [tampermonkey.net](https://www.tampermonkey.net) |
 
-**2. Bei Chrome: Nutzerskripte erlauben.** Rechtsklick auf das Tampermonkey-Symbol → „Erweiterung verwalten“ → den Schalter **„Nutzerskripts zulassen“** einschalten.
+**2. Nur bei Chrome: Nutzerskripte erlauben.** Rechtsklick auf das Tampermonkey-Symbol → „Erweiterung verwalten“ → den Schalter **„Nutzerskripts zulassen“** einschalten.
 
 **3. Skript installieren.** [Diesen Link](https://raw.githubusercontent.com/maxoh24/gesetze-im-internet-but-better/main/gesetze-im-internet-but-better.user.js) öffnen und im Fenster von Tampermonkey auf „Installieren“ klicken. Fertig! Updates kommen automatisch über Tampermonkey.
 
+#### Ausprobieren
 Beim nächsten Aufruf einer Norm siehst du das neue Design. Sofort testen: [§ 433 BGB](https://www.gesetze-im-internet.de/bgb/__433.html)
 
 ---
@@ -74,10 +81,13 @@ Beim nächsten Aufruf einer Norm siehst du das neue Design. Sofort testen: [§ 4
 - Fehler, Wünsche und Anregungen gerne als [Issue auf GitHub](https://github.com/maxoh24/gesetze-im-internet-but-better/issues) oder per PN an [u/Maxoh24](https://www.reddit.com/user/Maxoh24) schicken. 
 
 #### Datenschutz
-Das Skript läuft vollständig in deinem Browser. Es ruft nur Seiten von gesetze-im-internet.de ab und speichert Einstellungen, Favoriten, die zuletzt geöffneten Gesetze und Zwischenergebnisse (Inhaltsverzeichnisse, Gesetzesverzeichnis, Definitionen) lokal. Einstellungen und Favoriten liegen in Tampermonkey, der Rest in den Websitedaten des Browsers. Es erhebt keine Daten, es gibt kein Tracking und keine Weitergabe an Dritte. Einzige Ausnahme: Wenn du über das Fähnchen ein Problem meldest oder oben über „Feedback“ schreibst, geht deine Nachricht über Google Formulare an mich (Einzelheiten in der [Datenschutzerklärung](DATENSCHUTZ.md)). Beim Installieren und bei der automatischen Update-Prüfung lädt Tampermonkey das Skript von GitHub; dafür gelten die [Datenschutzbestimmungen von GitHub](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement).
+Erweiterung und Skript laufen vollständig in deinem Browser. Sie rufen nur Seiten von gesetze-im-internet.de ab und speichern Einstellungen, Favoriten, die zuletzt geöffneten Gesetze und Zwischenergebnisse (Inhaltsverzeichnisse, Gesetzesverzeichnis, Definitionen) lokal. Einstellungen und Favoriten liegen in der Erweiterung bzw. in Tampermonkey, der Rest in den Websitedaten des Browsers. Es werden keine Daten erhoben, es gibt kein Tracking und keine Weitergabe an Dritte. Einzige Ausnahme: Wenn du über das Fähnchen ein Problem meldest oder oben über „Feedback“ schreibst, geht deine Nachricht über Google Formulare an mich (Einzelheiten in der [Datenschutzerklärung](DATENSCHUTZ.md)). Bei der Installation über Tampermonkey und der automatischen Update-Prüfung lädt Tampermonkey das Skript von GitHub; dafür gelten die [Datenschutzbestimmungen von GitHub](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement).
 
 #### Deinstallieren
-Tampermonkey öffnen → „Übersicht“ → beim Skript auf den Papierkorb klicken. Die Seite sieht danach wieder aus wie vorher.
+- **Erweiterung:** Rechtsklick auf das Symbol → „Aus Chrome entfernen“
+- **Tampermonkey:** Tampermonkey öffnen → „Übersicht“ → beim Skript auf den Papierkorb klicken
+
+Die Seite sieht danach wieder aus wie vorher.
 
 ---
 
